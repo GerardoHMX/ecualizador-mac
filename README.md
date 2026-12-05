@@ -44,6 +44,15 @@ Ecualizador paramétrico de sistema para macOS. Intercepta el audio de **cualqui
 4. **Análisis.** El audio antes y después del EQ se copia a buffers circulares. Un hilo aparte calcula la FFT, la sonoridad con ponderación K, el true peak con sobremuestreo 4× y la ganancia necesaria para alcanzar el objetivo de nivel.
 5. **Interfaz.** SwiftUI dibuja la curva, el espectro y los medidores; todo cambio se guarda automáticamente.
 
+## Instalar
+
+1. Descarga **Ecualizador.dmg** desde [Releases](https://github.com/GerardoHMX/ecualizador-mac/releases/latest).
+2. Ábrelo y arrastra **Ecualizador** a **Aplicaciones**.
+3. Ábrelo. Como la app no está certificada por Apple, la primera vez macOS no te dejará abrirla: pulsa **Listo**, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir de todos modos**.
+4. Permite la **grabación de audio del sistema** cuando la app lo pida.
+
+Funciona en Mac con chip Apple o Intel y macOS 14.2 o posterior.
+
 ## Requisitos
 
 - macOS 14.2 o posterior (Apple Silicon o Intel).
@@ -79,4 +88,5 @@ Si te quedas sin sonido, pulsa **Encendido** para apagar la captura o sal desde 
 | `Sources/Ecualizador/Model/` | Bandas, presets, objetivos de nivel, A/B y persistencia. |
 | `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, panel de banda, tono y medidores. |
 | `scripts/build_app.sh` | Compila y empaqueta `build/Ecualizador.app`. |
+| `scripts/package.sh` | Genera `build/Ecualizador.dmg` universal (Apple Silicon + Intel) para distribuir. |
 | `docs/banner.svg` | Imagen del proyecto. |
