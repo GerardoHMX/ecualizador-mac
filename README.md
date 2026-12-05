@@ -1,0 +1,82 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Ecualizador: curva de ecualización paramétrica sobre el analizador de espectro" width="100%">
+</p>
+
+# Ecualizador para Mac
+
+Ecualizador paramétrico de sistema para macOS. Intercepta el audio de **cualquier app o navegador** (Spotify, Safari, Chrome, Brave, Zoom… o todo el sistema), lo ecualiza en tiempo real y lo envía a tus bocinas o audífonos, con analizador de espectro y medición de sonoridad en LUFS.
+
+## Funciones
+
+- **Bandas paramétricas**: hasta 10, con tipo (campana, shelf de graves/agudos, corte de graves/agudos, notch), frecuencia de **20 Hz a 20 kHz**, ganancia y **factor Q** (0.1 – 18) con su ancho en octavas.
+- **Dos formas de editar**: arrastrando los puntos sobre la curva o con faders verticales (barras). Doble clic en la gráfica añade una banda.
+- **Modo gráfico** de 10 bandas ISO (31 Hz – 16 kHz) con Q global.
+- **Graves, medios y agudos**: tres perillas de ±12 dB que se suman a la curva.
+- **Analizador de espectro** pre y post EQ, con retención de picos.
+- **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
+- **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
+- **Por app o todo el sistema**, salida a cualquier dispositivo, presets, comparación **A/B** e ícono en la barra de menús.
+
+## Cómo funciona
+
+```
+ Apps (Spotify, Safari, Chrome…)
+        │
+        ▼
+ Core Audio Process Tap ── silencia la ruta original para no oírla doble
+        │
+        ▼
+ Dispositivo agregado privado (tap + salida elegida)
+        │  IOProc en tiempo real
+        ▼
+ Kernel DSP en C: preamp → hasta 16 biquads → auto-ganancia → limitador
+        │                         │
+        ▼                         ▼  ring buffers sin bloqueos
+ Bocinas / audífonos       Analizador: FFT 8192 (vDSP) + medición BS.1770
+                                  │
+                                  ▼
+                          Interfaz SwiftUI (~30 fps)
+```
+
+1. **Captura.** La app crea un *process tap* de Core Audio (macOS 14.2+) para las apps elegidas, o para todo el sistema excepto ella misma. El audio original queda silenciado mientras se captura.
+2. **Ruteo.** Un dispositivo agregado privado une el tap con la salida elegida, para que entrada y salida compartan reloj.
+3. **Procesamiento.** En cada bloque de audio, un kernel en C seguro para tiempo real (sin memoria dinámica ni bloqueos) aplica el preamp, la cascada de filtros biquad (RBJ, doble precisión), la ganancia automática y el limitador. La interfaz publica los coeficientes nuevos mediante un *seqlock*, así que mover la curva nunca detiene el audio.
+4. **Análisis.** El audio antes y después del EQ se copia a buffers circulares. Un hilo aparte calcula la FFT, la sonoridad con ponderación K, el true peak con sobremuestreo 4× y la ganancia necesaria para alcanzar el objetivo de nivel.
+5. **Interfaz.** SwiftUI dibuja la curva, el espectro y los medidores; todo cambio se guarda automáticamente.
+
+## Requisitos
+
+- macOS 14.2 o posterior (Apple Silicon o Intel).
+- Command Line Tools de Xcode (Swift 5.9+). No hace falta Xcode completo.
+
+## Compilar y abrir
+
+```sh
+./scripts/build_app.sh
+open build/Ecualizador.app
+```
+
+La primera vez macOS pide permiso de **grabación de audio del sistema**. Si lo niegas, actívalo en *Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y audio del sistema › Ecualizador* y pulsa **Reintentar** en la app. Como la firma es local (ad-hoc), macOS puede volver a pedirlo después de cada recompilación.
+
+## Uso rápido
+
+1. Reproduce algo en cualquier app y verifica que el estado diga **Procesando**.
+2. Elige un preset o arrastra los puntos de la curva; compara con **Bypass**.
+3. Elige un objetivo (por ejemplo −14 LUFS) con **Igualar sonoridad** activado.
+4. Para ecualizar sólo algunas apps, apaga **Todo el sistema** y activa las que quieras.
+
+**Música del iPhone:** activa *Receptor AirPlay* en la Mac (*Ajustes › General › AirDrop y Handoff*) y envía el audio del iPhone a la Mac; el ecualizador lo procesa como cualquier otra app.
+
+Si te quedas sin sonido, pulsa **Encendido** para apagar la captura o sal desde la barra de menús: al cerrar la app el audio vuelve a la normalidad.
+
+## Estructura del código
+
+| Ruta | Contenido |
+|---|---|
+| `Sources/CEQSupport/` | Kernel DSP en C, ring buffers y medidor BS.1770 (ponderación K + true peak). |
+| `Sources/Ecualizador/Audio/` | Process tap, dispositivo agregado, catálogo de apps y salidas, controlador del motor. |
+| `Sources/Ecualizador/DSP/` | Diseño de biquads y analizador (FFT, LUFS, auto-ganancia). |
+| `Sources/Ecualizador/Model/` | Bandas, presets, objetivos de nivel, A/B y persistencia. |
+| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, panel de banda, tono y medidores. |
+| `scripts/build_app.sh` | Compila y empaqueta `build/Ecualizador.app`. |
+| `docs/banner.svg` | Imagen del proyecto. |

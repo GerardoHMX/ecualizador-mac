@@ -1,0 +1,65 @@
+#pragma once
+
+#include <stdint.h>
+#include <CoreAudio/CoreAudioTypes.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define EQ_MAX_FILTERS 16
+#define EQ_MAX_FRAMES 8192
+
+/// Coeficientes normalizados de un biquad (a0 = 1).
+typedef struct {
+    double b0, b1, b2, a1, a2;
+} eq_coef;
+
+/// Parámetros que el hilo principal publica al hilo de audio.
+typedef struct {
+    int32_t count;                 // filtros activos
+    eq_coef coef[EQ_MAX_FILTERS];
+    float preamp;                  // lineal
+    int32_t bypass;                // 1 = señal sin procesar
+    int32_t limiter;               // 1 = limitador activo
+    float ceiling;                 // techo lineal del limitador
+} eq_params;
+
+typedef struct eq_kernel eq_kernel;
+
+eq_kernel *eq_kernel_create(void);
+void eq_kernel_destroy(eq_kernel *k);
+
+/// Publica parámetros (solo desde un hilo escritor). Sin bloqueos para el hilo de audio.
+void eq_kernel_set_params(eq_kernel *k, const eq_params *p);
+/// Ganancia automática (lineal) calculada por el analizador.
+void eq_kernel_set_autogain(eq_kernel *k, float linear);
+/// Reduce de ganancia actual del limitador (lineal, 1 = sin reducción).
+float eq_kernel_limiter_gain(eq_kernel *k);
+
+/// Procesa un bloque. Seguro para tiempo real: sin memoria dinámica ni bloqueos.
+/// Toma el tap (últimos buffers de entrada) y escribe los dos primeros canales de salida.
+void eq_kernel_process(eq_kernel *k, const AudioBufferList *input, AudioBufferList *output);
+
+/// Lee audio estéreo intercalado (antes / después del EQ) para el analizador.
+uint32_t eq_kernel_read_pre(eq_kernel *k, float *dst, uint32_t maxFrames);
+uint32_t eq_kernel_read_post(eq_kernel *k, float *dst, uint32_t maxFrames);
+
+/// ---- Medición ITU-R BS.1770 ----
+typedef struct eq_meter eq_meter;
+
+typedef struct {
+    double kSum;       // suma de cuadrados ponderada K (L + R)
+    double sum;        // suma de cuadrados sin ponderar (L + R)
+    float peakL, peakR;
+    float truePeak;    // sobremuestreo 4x
+} eq_meter_result;
+
+eq_meter *eq_meter_create(double sampleRate);
+void eq_meter_destroy(eq_meter *m);
+/// Acumula en `acc` el resultado de `frames` muestras estéreo intercaladas.
+void eq_meter_process(eq_meter *m, const float *interleaved, uint32_t frames, eq_meter_result *acc);
+
+#ifdef __cplusplus
+}
+#endif
