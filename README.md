@@ -46,12 +46,12 @@ Ecualizador paramétrico de sistema para macOS. Intercepta el audio de **cualqui
 
 ## Instalar
 
-1. Descarga **Ecualizador.dmg** desde [Releases](https://github.com/GerardoHMX/ecualizador-mac/releases/latest).
+1. Descárgalo aquí: **[Ecualizador.dmg](https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg)** (siempre la versión más reciente).
 2. Ábrelo y arrastra **Ecualizador** a **Aplicaciones**.
-3. Ábrelo. Como la app no está certificada por Apple, la primera vez macOS no te dejará abrirla: pulsa **Listo**, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir de todos modos**.
-4. Permite la **grabación de audio del sistema** cuando la app lo pida.
+3. La primera vez la Mac no te dejará abrirlo, porque la app no está certificada por Apple: pulsa **Listo**, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir de todos modos**.
+4. Cuando pida permiso para grabar el audio del sistema, pulsa **Permitir**.
 
-Funciona en Mac con chip Apple o Intel y macOS 14.2 o posterior.
+Necesitas macOS 14.2 o posterior (Mac con chip Apple o Intel). Si te quedas sin sonido, sal de la app desde el ícono de la barra de menús.
 
 ## Requisitos
 
