@@ -46,16 +46,12 @@ struct FilterSpec: Equatable {
     var q: Double
 }
 
-enum EQMode: String, Codable { case parametric, graphic }
-
+/// Bandas ISO del ecualizador gráfico (siempre 10).
 let graphicFrequencies: [Double] = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
-let maxBands = 10
 
 /// Todo lo que define el sonido (lo que se guarda en A/B y presets).
 struct EQSettings: Codable, Equatable {
-    var mode: EQMode = .parametric
-    var bands: [Band] = Presets.all[1].bands
-    var graphicGains: [Double] = Array(repeating: 0, count: graphicFrequencies.count)
+    var graphicGains: [Double] = Presets.warmGains
     var graphicQ: Double = 1.41
     var bass: Double = 0
     var mid: Double = 0
@@ -65,59 +61,78 @@ struct EQSettings: Codable, Equatable {
     var presetID: String = "warm"
 }
 
+enum PresetGroup: String, CaseIterable {
+    case general = "General"
+    case genre = "Géneros musicales"
+}
+
+/// Preset del ecualizador: una ganancia (dB) por cada una de las 10 bandas ISO.
 struct Preset: Identifiable {
     let id: String
     let name: String
-    let bands: [Band]
+    var group: PresetGroup = .general
+    var desc = ""
+    let gains: [Double]
 }
 
 enum Presets {
-    static func base() -> [Band] {
-        [
-            Band(type: .highPass, freq: 30, gain: 0, q: 0.71, enabled: false),
-            Band(type: .lowShelf, freq: 90, gain: 0, q: 0.71),
-            Band(type: .peak, freq: 250, gain: 0, q: 1),
-            Band(type: .peak, freq: 800, gain: 0, q: 1),
-            Band(type: .peak, freq: 2500, gain: 0, q: 1),
-            Band(type: .peak, freq: 6000, gain: 0, q: 1),
-            Band(type: .highShelf, freq: 10000, gain: 0, q: 0.71),
-            Band(type: .lowPass, freq: 18000, gain: 0, q: 0.71, enabled: false),
-        ]
-    }
+    //                            31   63  125  250  500   1k   2k   4k   8k  16k
+    static let warmGains: [Double] = [3, 3.5, 2, -2, -0.5, 0, 2, 1, -0.5, 3]
 
-    private static func make(_ mods: [Int: (inout Band) -> Void]) -> [Band] {
-        var b = base()
-        for (i, m) in mods { m(&b[i]) }
-        return b
-    }
+    static let all: [Preset] = general + genres
 
-    static let all: [Preset] = [
-        Preset(id: "flat", name: "Plano", bands: base()),
-        Preset(id: "warm", name: "Calidez + claridad", bands: make([
-            1: { $0.gain = 4 }, 2: { $0.gain = -2 }, 4: { $0.gain = 2.5; $0.q = 1.4 },
-            5: { $0.gain = -1.5; $0.q = 3 }, 6: { $0.gain = 3 },
-        ])),
-        Preset(id: "bass", name: "Más graves", bands: make([
-            0: { $0.enabled = true; $0.freq = 25 }, 1: { $0.gain = 6; $0.freq = 80 }, 2: { $0.gain = -1.5 },
-        ])),
-        Preset(id: "voice", name: "Voz / podcast", bands: make([
-            0: { $0.enabled = true; $0.freq = 80 }, 2: { $0.gain = -3 },
-            4: { $0.freq = 3000; $0.gain = 3; $0.q = 1.2 }, 5: { $0.freq = 6500; $0.gain = -2.5; $0.q = 4 },
-            6: { $0.gain = 1 },
-        ])),
-        Preset(id: "dialog", name: "Diálogos (cine y series)", bands: make([
-            1: { $0.gain = -2; $0.freq = 120 }, 4: { $0.freq = 2000; $0.gain = 4; $0.q = 0.9 },
-            5: { $0.freq = 4000; $0.gain = 2; $0.q = 1.2 },
-        ])),
-        Preset(id: "smile", name: "Loudness (curva en V)", bands: make([
-            1: { $0.gain = 5 }, 3: { $0.freq = 1000; $0.gain = -2; $0.q = 0.7 }, 6: { $0.gain = 4 },
-        ])),
-        Preset(id: "bright", name: "Agudos brillantes", bands: make([
-            5: { $0.freq = 3500; $0.gain = 1.5; $0.q = 1 }, 6: { $0.freq = 8000; $0.gain = 5 },
-        ])),
-        Preset(id: "soft", name: "Menos fatiga auditiva", bands: make([
-            5: { $0.freq = 3200; $0.gain = -2; $0.q = 1.5 }, 6: { $0.freq = 9000; $0.gain = -4 },
-        ])),
+    static let general: [Preset] = [
+        Preset(id: "flat", name: "Plano", group: .general, desc: "Respuesta sin cambios",
+               gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        Preset(id: "warm", name: "Calidez + claridad", group: .general, desc: "Graves cálidos, medios limpios y agudos con aire",
+               gains: [3, 3.5, 2, -2, -0.5, 0, 2, 1, -0.5, 3]),
+        Preset(id: "bass", name: "Más graves", group: .general, desc: "Refuerzo de graves y sub-graves",
+               gains: [6, 6, 3, -1.5, 0, 0, 0, 0, 0, 0]),
+        Preset(id: "voice", name: "Voz / podcast", group: .general, desc: "Voz inteligible sin retumbe ni sibilancia",
+               gains: [-6, -3, 0, -3, 0, 0.5, 2, 3, -1.5, 1]),
+        Preset(id: "dialog", name: "Diálogos (cine y series)", group: .general, desc: "Diálogos claros sobre la música y los efectos",
+               gains: [-2, -2, -1, 0, 0, 1, 4, 2, 0, 0]),
+        Preset(id: "smile", name: "Loudness (curva en V)", group: .general, desc: "Graves y agudos realzados para volumen bajo",
+               gains: [5, 5, 3, 0, -1, -2, 0, 2, 4, 4]),
+        Preset(id: "bright", name: "Agudos brillantes", group: .general, desc: "Más brillo y detalle en los agudos",
+               gains: [0, 0, 0, 0, 0, 0, 0.5, 1.5, 4, 5]),
+        Preset(id: "soft", name: "Menos fatiga auditiva", group: .general, desc: "Agudos suavizados para escuchar largo rato",
+               gains: [0, 0, 0, 0, 0, 0, -1, -2, -3, -4]),
+    ]
+
+    static let genres: [Preset] = [
+        Preset(id: "g-rock", name: "Rock", group: .genre, desc: "Guitarras con ataque, bombo firme y platillos presentes",
+               gains: [4, 4, 2, -1.5, -1.5, -1, 1.5, 2.5, 2, 3]),
+        Preset(id: "g-pop", name: "Pop", group: .genre, desc: "Voz al frente, graves redondos y brillo",
+               gains: [2, 2.5, 1.5, -1, 0, 1, 2.5, 3, 1.5, 2.5]),
+        Preset(id: "g-edm", name: "Electrónica", group: .genre, desc: "Sub-bajo profundo, medios limpios y agudos aireados",
+               gains: [6, 6, 3, -2, -2, -1, 0, 1, 2.5, 4]),
+        Preset(id: "g-hiphop", name: "Hip-hop / Trap", group: .genre, desc: "Bajo 808 contundente y voces claras",
+               gains: [7, 6.5, 3, -1, -1.5, -1, 1, 2, 0.5, 2]),
+        Preset(id: "g-reggaeton", name: "Reggaetón / Urbano", group: .genre, desc: "Dembow con pegada y voz brillante",
+               gains: [5, 5, 2.5, -2, -1.5, -0.5, 2, 2.5, 2, 3]),
+        Preset(id: "g-regional", name: "Regional mexicano", group: .genre, desc: "Tuba y bajo sexto definidos, metales y voz al frente",
+               gains: [3, 3, 1.5, -1, 0, 1, 2.5, 3, 1.5, 2]),
+        Preset(id: "g-salsa", name: "Salsa / Tropical", group: .genre, desc: "Percusión viva, piano y metales brillantes",
+               gains: [3, 3, 1.5, -1, 0, 1, 1.5, 2.5, 2.5, 2]),
+        Preset(id: "g-rnb", name: "R&B / Soul", group: .genre, desc: "Graves cálidos y voz suave sin sibilancia",
+               gains: [4, 4, 2, 1, -0.5, -1, 1, 2, -0.5, 1.5]),
+        Preset(id: "g-jazz", name: "Jazz", group: .genre, desc: "Contrabajo cálido, metales naturales y platillos suaves",
+               gains: [2, 2.5, 2, 1.5, 0.5, -1, 0, 1, 2, 2.5]),
+        Preset(id: "g-classical", name: "Clásica", group: .genre, desc: "Respuesta natural, profundidad orquestal y aire",
+               gains: [2, 1.5, 0.5, 0, 0, 0, -0.5, -1, 0.5, 2]),
+        Preset(id: "g-metal", name: "Metal", group: .genre, desc: "Medios recortados, ataque en las guitarras y doble bombo",
+               gains: [4, 4, 2, -2, -3, -2.5, 1, 3, 2, 2]),
+        Preset(id: "g-acoustic", name: "Acústico / Folk", group: .genre, desc: "Cuerdas detalladas y voz cercana",
+               gains: [1, 1, 1, -1.5, 0, 1, 1.5, 2, 2, 2.5]),
+        Preset(id: "g-blues", name: "Blues", group: .genre, desc: "Medios cálidos y guitarra con cuerpo",
+               gains: [2, 2, 2, 2, 1.5, 1, 1, 1.5, -0.5, 0]),
+        Preset(id: "g-country", name: "Country", group: .genre, desc: "Voz y guitarras brillantes",
+               gains: [1, 1, 0.5, -1, 0, 1, 2.5, 3, 2.5, 2]),
+        Preset(id: "g-reggae", name: "Reggae", group: .genre, desc: "Bajo profundo y medios relajados",
+               gains: [5, 5, 3, 1, -1, -2, -1, 0, 1, 1]),
+        Preset(id: "g-lofi", name: "Lo-fi / Chill", group: .genre, desc: "Sonido cálido y suave para escuchar largo rato",
+               gains: [2, 2, 2, 1.5, 0.5, 0, -1, -2, -2.5, -3]),
     ]
 }
 

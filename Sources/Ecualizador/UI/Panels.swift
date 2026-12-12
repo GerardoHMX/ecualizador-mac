@@ -17,11 +17,12 @@ struct SourcesPanel: View {
                     .background(Color(hex: 0xC9D0DB), in: RoundedRectangle(cornerRadius: 8))
                     .foregroundStyle(Color(hex: 0x0B0D10))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Todo el sistema").font(.system(size: 13, weight: .medium))
+                    Text("Todo el sistema").font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Text(model.systemWide ? "Ecualizando todas las apps" : "Sólo las apps elegidas")
                         .font(.system(size: 11)).foregroundStyle(Theme.dim)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
+                Spacer(minLength: 4)
                 SwitchToggle(isOn: $model.systemWide).help("Ecualizar todo el audio del Mac")
             }
 
@@ -80,6 +81,7 @@ private struct AppRow: View {
                 Text(on ? (app.isPlaying ? "Ecualizando · reproduciendo" : "Ecualizando · en silencio")
                         : (app.isPlaying ? "Reproduciendo · sin procesar" : "Sin procesar"))
                     .font(.system(size: 11))
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(on && app.isPlaying ? Theme.green : Theme.dim)
             }
             Spacer(minLength: 4)
@@ -158,7 +160,6 @@ struct BandStrip: View {
                             .frame(height: 130)
                             .help("Ganancia de la banda · doble clic = 0 dB")
                         Text(formatFrequency(b.freq)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(hex: 0xC9D0DB))
-                        Text(b.type.short).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.dim)
                     }
                     .frame(width: 66)
                     .padding(.vertical, 10)
@@ -166,17 +167,6 @@ struct BandStrip: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == sel ? Theme.band(i) : Color(hex: 0x232831)))
                     .opacity(b.enabled ? 1 : 0.5)
                     .onTapGesture { model.selected = i }
-                }
-                if !model.isGraphic && model.settings.bands.count < maxBands {
-                    Button { model.addBand() } label: {
-                        Image(systemName: "plus").font(.system(size: 18))
-                            .frame(width: 52, height: 220)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(style: StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Color(hex: 0x3A414D)))
-                            .foregroundStyle(Theme.muted)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Añadir banda")
                 }
             }
             .padding(12)
@@ -195,68 +185,29 @@ struct BandDetail: View {
         let i = model.selectedIndex
         let b = model.selectedBand
         let color = Theme.band(i)
-        let isG = model.isGraphic
         let r = model.range
 
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Circle().fill(color).frame(width: 14, height: 14)
-                Text("Banda \(i + 1) · \(isG ? "Gráfico ISO \(formatFrequency(b.freq))" : b.type.label)")
+                Text("Banda \(i + 1) · \(formatFrequency(b.freq))")
                     .font(.system(size: 15, weight: .semibold))
-                Spacer()
-                if !isG {
-                    Button(b.enabled ? "Activa" : "Apagada") { model.updateBand(i) { $0.enabled.toggle() } }
-                        .buttonStyle(ChipStyle(selected: b.enabled))
-                        .help("Encender/apagar banda")
-                    Button("Eliminar") { model.removeSelectedBand() }
-                        .buttonStyle(ChipStyle())
-                        .disabled(model.settings.bands.count <= 1)
-                        .help("Quitar banda")
-                }
+                    .lineLimit(1)
+                    .layoutPriority(-1)
+                Spacer(minLength: 8)
+                Button("Todo a 0 dB") { model.resetGains() }
+                    .buttonStyle(ChipStyle())
+                    .help("Poner las 10 bandas en 0 dB")
             }
 
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    SectionLabel("Tipo de filtro")
-                    Picker("", selection: Binding(get: { b.type }, set: { t in model.updateBand(i) { $0.type = t } })) {
-                        ForEach(FilterType.allCases) { Text($0.label).tag($0) }
-                    }
-                    .labelsHidden()
-                    .disabled(isG)
-                    .help("Forma del filtro")
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    SectionLabel("Ancho de banda")
-                    Text(String(format: "%.2f oct · Q %.2f", Biquad.octaves(forQ: b.q), b.q))
-                        .font(.system(size: 13, design: .monospaced)).foregroundStyle(Color(hex: 0xC9D0DB))
-                        .frame(height: 22)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            // Frecuencia
+            // Banda (frecuencias ISO fijas)
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    SectionLabel("Frecuencia · 20 Hz – 20 kHz")
-                    Spacer()
-                    NumberField(value: b.freq, digits: 0, unit: "Hz", disabled: isG, help: "Escribe la frecuencia") { v in
-                        if (20...20000).contains(v) { model.updateBand(i) { $0.freq = v } }
-                    }
-                }
-                Slider(value: Binding(get: { log10(b.freq / 20) / 3 },
-                                      set: { p in
-                                          var f = 20 * pow(1000, p)
-                                          f = f < 1000 ? f.rounded() : (f / 10).rounded() * 10
-                                          model.updateBand(i) { $0.freq = f }
-                                      }), in: 0...1)
-                    .tint(color).disabled(isG)
-                    .help("Frecuencia (escala logarítmica)")
-                HStack(spacing: 4) {
-                    ForEach([31.0, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], id: \.self) { f in
-                        Button(f >= 1000 ? "\(Int(f / 1000))k" : "\(Int(f))") { model.updateBand(i) { $0.freq = f } }
-                            .buttonStyle(ChipStyle(selected: Int(b.freq.rounded()) == Int(f), compact: true))
-                            .disabled(isG)
-                            .help("Ir a esta frecuencia")
+                SectionLabel("Banda")
+                FlowLayout(spacing: 4) {
+                    ForEach(Array(graphicFrequencies.enumerated()), id: \.offset) { k, f in
+                        Button(f >= 1000 ? "\(Int(f / 1000))k" : "\(Int(f))") { model.selected = k }
+                            .buttonStyle(ChipStyle(selected: k == i, compact: true))
+                            .help("Editar la banda de \(formatFrequency(f))")
                     }
                 }
             }
@@ -266,19 +217,19 @@ struct BandDetail: View {
                 HStack {
                     SectionLabel("Ganancia · ±\(Int(r)) dB")
                     Spacer()
-                    NumberField(value: b.gain, digits: 1, unit: "dB", disabled: !b.type.hasGain, help: "Escribe la ganancia") { v in
+                    NumberField(value: b.gain, digits: 1, unit: "dB", disabled: false, help: "Escribe la ganancia") { v in
                         if (-r...r).contains(v) { model.updateBand(i) { $0.gain = v } }
                     }
                 }
                 Slider(value: Binding(get: { clamp(b.gain, -r, r) }, set: { model.setGain(i, $0) }), in: -r...r)
-                    .tint(color).disabled(!b.type.hasGain)
+                    .tint(color)
                     .help("Ganancia de la banda")
             }
 
-            // Q
+            // Q global
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    SectionLabel(isG ? "Factor Q global · 0.1 – 18" : "Factor Q · 0.1 – 18")
+                    SectionLabel("Q global · \(String(format: "%.2f", Biquad.octaves(forQ: b.q))) oct")
                     Spacer()
                     NumberField(value: b.q, digits: 2, unit: "Q", disabled: false, help: "Escribe el factor Q") { v in
                         if (0.1...18).contains(v) { model.updateBand(i) { $0.q = v } }
@@ -288,10 +239,10 @@ struct BandDetail: View {
                                       set: { p in model.updateBand(i) { $0.q = (0.1 * pow(180, p) * 100).rounded() / 100 } }),
                        in: 0...1)
                     .tint(color)
-                    .help("Ancho de la curva: bajo = ancho, alto = estrecho")
-                HStack(spacing: 4) {
-                    Text("Ancho ← Q → Estrecho").font(.system(size: 11)).foregroundStyle(Theme.dim)
-                    ForEach([0.5, 0.71, 1, 1.41, 2, 4, 8], id: \.self) { q in
+                    .help("Ancho de las 10 bandas: bajo = ancho, alto = estrecho")
+                FlowLayout(spacing: 4) {
+                    Text("Ancho ← Q → Estrecho").font(.system(size: 11)).foregroundStyle(Theme.dim).padding(.trailing, 4)
+                    ForEach([0.71, 1, 1.41, 2, 4], id: \.self) { q in
                         Button(q == q.rounded() ? "\(Int(q))" : String(q)) { model.updateBand(i) { $0.q = q } }
                             .buttonStyle(ChipStyle(selected: abs(b.q - q) < 0.005, compact: true))
                             .help("Usar este Q")
@@ -353,7 +304,7 @@ struct ToneView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Tono").font(.system(size: 15, weight: .semibold))
-                Spacer()
+                Spacer(minLength: 8)
                 Button("Restablecer") { model.settings.bass = 0; model.settings.mid = 0; model.settings.treble = 0 }
                     .buttonStyle(ChipStyle())
                     .help("Poner tono en 0 dB")
@@ -376,6 +327,8 @@ struct ToneView: View {
             Text(label).font(.system(size: 13, weight: .semibold))
             Text(formatDB(v.wrappedValue) + " dB").font(Theme.mono).foregroundStyle(c)
             Text(sub).font(.system(size: 11)).foregroundStyle(Theme.dim)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
     }

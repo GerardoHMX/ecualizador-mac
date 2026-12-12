@@ -53,15 +53,16 @@ struct GraphView: View {
             )
             .simultaneousGesture(
                 SpatialTapGesture(count: 2).onEnded { v in
-                    guard nearestNode(v.location, geo: geo, bands: bands) == nil else { return }
-                    model.addBand(freq: geo.freq(v.location.x).rounded(), gain: (geo.gain(v.location.y) * 10).rounded() / 10)
+                    guard let i = nearestNode(v.location, geo: geo, bands: bands) else { return }
+                    model.selected = i
+                    model.setGain(i, 0)
                 }
             )
         }
         .background(Theme.graphBG, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .help("Arrastra un punto: frecuencia y ganancia · Doble clic: nueva banda")
+        .help("Arrastra un punto hacia arriba o abajo para cambiar su ganancia · Doble clic en un punto: 0 dB")
         .accessibilityElement()
         .accessibilityLabel("Curva de ecualización de 20 Hz a 20 kHz con analizador de espectro")
     }
@@ -85,13 +86,7 @@ struct GraphView: View {
             model.selected = i
         }
         guard let i = dragIndex, bands.indices.contains(i) else { return }
-        var f = geo.freq(v.location.x)
-        f = f < 1000 ? f.rounded() : (f / 10).rounded() * 10
-        let g = (geo.gain(v.location.y) * 10).rounded() / 10
-        model.updateBand(i) { b in
-            if !model.isGraphic { b.freq = f }
-            if b.type.hasGain { b.gain = g }
-        }
+        model.setGain(i, geo.gain(v.location.y))
     }
 
     // MARK: - Dibujo

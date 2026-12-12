@@ -78,6 +78,10 @@ final class Analyzer {
         rawBuf.deallocate()
     }
 
+    /// Recibe el audio de entrada (estéreo intercalado) en la cola del analizador; debe copiarlo.
+    func setPreSink(_ sink: ((UnsafePointer<Float>, Int) -> Void)?) { queue.async { [self] in preSink = sink } }
+    private var preSink: ((UnsafePointer<Float>, Int) -> Void)?
+
     func setConfig(_ c: Config) { lock.lock(); config = c; lock.unlock() }
     func resetIntegrated() { lock.lock(); resetFlag = true; lock.unlock() }
 
@@ -122,6 +126,7 @@ final class Analyzer {
         // Pre
         var count = Int(eq_kernel_read_pre(kernel, rawBuf, UInt32(rawCap)))
         pushHistory(&preHist, count: count)
+        if count > 0, let preSink { preSink(rawBuf, count) }
         // Post (+ medición)
         count = Int(eq_kernel_read_post(kernel, rawBuf, UInt32(rawCap)))
         let posBefore = histPos

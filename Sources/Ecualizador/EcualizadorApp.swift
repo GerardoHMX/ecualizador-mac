@@ -57,11 +57,27 @@ private struct MenuContent: View {
         @Bindable var model = model
         Toggle("Ecualizador encendido", isOn: $model.engineEnabled)
         Toggle("Bypass", isOn: $model.bypass)
+        Toggle("Silenciar", isOn: $model.muted)
+        Divider()
+        Toggle("Ecualizador", isOn: $model.eqEnabled)
+        Toggle("Ecualizador automático", isOn: $model.autoGenre)
         Menu("Preset") {
-            ForEach(Presets.all) { p in
-                Button((model.settings.presetID == p.id ? "✓ " : "") + p.name) { model.applyPreset(p.id) }
+            ForEach(PresetGroup.allCases, id: \.self) { g in
+                Section(g.rawValue) {
+                    ForEach(Presets.all.filter { $0.group == g }) { p in
+                        Button((model.settings.presetID == p.id ? "✓ " : "") + p.name) { model.applyPreset(p.id) }
+                    }
+                }
             }
         }
+        Toggle("Efectos de sonido", isOn: $model.effects.enabled)
+        Menu("Entorno acústico") {
+            ForEach(AcousticEnvironment.allCases) { e in
+                Button((model.effects.enabled && model.effects.environment == e ? "✓ " : "") + e.label) { model.setEnvironment(e) }
+            }
+        }
+        Toggle("Audio espacial", isOn: $model.spatial.enabled)
+        Toggle("Mejoras de audio", isOn: $model.enhance.enabled)
         Divider()
         Button("Abrir ecualizador…") {
             openWindow(id: "main")

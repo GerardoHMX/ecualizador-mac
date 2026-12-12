@@ -11,7 +11,21 @@ final class EQModel {
     // Sonido
     var settings = EQSettings() { didSet { if settings != oldValue { soundChanged() } } }
     var bypass = false { didSet { soundChanged() } }
-    var selected = 4
+    var selected = 5
+
+    // Los cuatro bloques de sonido, independientes entre sí
+    var eqEnabled = true { didSet { soundChanged() } }
+    var effects = SoundEffectsSettings() { didSet { if effects != oldValue { soundChanged() } } }
+    var spatial = SpatialSettings() { didSet { if spatial != oldValue { soundChanged() } } }
+    var enhance = EnhancementSettings() { didSet { if enhance != oldValue { soundChanged() } } }
+
+    // Ecualizador automático según la música que suena
+    var autoGenre = false { didSet { if autoGenre != oldValue { detected = nil; onAutoGenreChange?(); save() } } }
+    var detected: GenreDetection?
+
+    // Volumen general (0–1) de la fuente interceptada
+    var volume: Double = 1 { didSet { if volume != oldValue { soundChanged() } } }
+    var muted = false { didSet { soundChanged() } }
 
     // A/B
     var ab: ABSlot = .a
@@ -40,6 +54,7 @@ final class EQModel {
     @ObservationIgnored var onLevelChange: (() -> Void)?
     @ObservationIgnored var onRoutingChange: (() -> Void)?
     @ObservationIgnored var onResetIntegrated: (() -> Void)?
+    @ObservationIgnored var onAutoGenreChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var loading = false
 
@@ -48,26 +63,21 @@ final class EQModel {
     var target: LevelTarget { LevelTarget.all.first { $0.id == targetID } ?? LevelTarget.all[0] }
     var range: Double { settings.range }
 
-    // MARK: - Vista de bandas (paramétrico o gráfico)
+    // MARK: - Bandas (ecualizador gráfico de 10 bandas ISO)
 
     var viewBands: [Band] {
-        switch settings.mode {
-        case .parametric:
-            return settings.bands
-        case .graphic:
-            return graphicFrequencies.enumerated().map { i, f in
-                Band(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", i))!,
-                     type: .peak, freq: f, gain: settings.graphicGains[i], q: settings.graphicQ)
-            }
+        graphicFrequencies.enumerated().map { i, f in
+            Band(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", i))!,
+                 type: .peak, freq: f, gain: settings.graphicGains[i], q: settings.graphicQ)
         }
     }
 
-    var selectedIndex: Int { clamp(selected, 0, max(0, viewBands.count - 1)) }
+    var selectedIndex: Int { clamp(selected, 0, graphicFrequencies.count - 1) }
     var selectedBand: Band { viewBands[selectedIndex] }
-    var isGraphic: Bool { settings.mode == .graphic }
 
     /// Filtros que suenan (bandas activas + controles de tono).
     var activeFilters: [FilterSpec] {
+        guard eqEnabled else { return [] }
         var list = viewBands.filter(\.enabled).map { FilterSpec(type: $0.type, freq: $0.freq, gain: $0.gain, q: $0.q) }
         if settings.bass != 0 { list.append(FilterSpec(type: .lowShelf, freq: 100, gain: settings.bass, q: 0.71)) }
         if settings.mid != 0 { list.append(FilterSpec(type: .peak, freq: 1000, gain: settings.mid, q: 0.7)) }
@@ -94,63 +104,96 @@ final class EQModel {
     // MARK: - Edición
 
     func updateBand(_ i: Int, _ change: (inout Band) -> Void) {
-        switch settings.mode {
-        case .parametric:
-            guard settings.bands.indices.contains(i) else { return }
-            var b = settings.bands[i]
-            change(&b)
-            b.freq = clamp(b.freq, 20, 20000)
-            b.gain = clamp(b.gain, -settings.range, settings.range)
-            b.q = clamp(b.q, 0.1, 18)
-            settings.bands[i] = b
-        case .graphic:
-            guard settings.graphicGains.indices.contains(i) else { return }
-            var b = viewBands[i]
-            change(&b)
-            settings.graphicGains[i] = clamp(b.gain, -settings.range, settings.range)
-            settings.graphicQ = clamp(b.q, 0.1, 18)
-        }
-        settings.presetID = "custom"
+        guard settings.graphicGains.indices.contains(i) else { return }
+        var b = viewBands[i]
+        change(&b)
+        var s = settings
+        s.graphicGains[i] = clamp(b.gain, -s.range, s.range)
+        s.graphicQ = clamp(b.q, 0.1, 18)
+        s.presetID = "custom"
+        settings = s
+        autoGenre = false
+    }
+
+    func resetGains() {
+        var s = settings
+        s.graphicGains = Array(repeating: 0, count: graphicFrequencies.count)
+        s.presetID = "flat"
+        settings = s
+        autoGenre = false
+    }
+
+    /// Resultado del detector automático.
+    func applyDetection(_ d: GenreDetection) {
+        guard autoGenre else { return }
+        detected = d
+        if settings.presetID != d.presetID { applyPreset(d.presetID, automatic: true) }
+    }
+
+    /// Restablece todo el sonido a los valores de fábrica. Conserva el ruteo (apps, todo el sistema, salida)
+    /// y no toca «Igualar sonoridad» ni el limitador (ni su techo).
+    func resetAll() {
+        settings = EQSettings()
+        slotA = nil; slotB = nil; ab = .a
+        bypass = false
+        selected = 5
+        eqEnabled = true
+        autoGenre = false
+        effects = SoundEffectsSettings()
+        spatial = SpatialSettings()
+        enhance = EnhancementSettings()
+        volume = 1; muted = false
+        targetID = "l14"
+        showPre = true; showPost = true; holdPeaks = true
+        engineEnabled = true
+        onResetIntegrated?()
     }
 
     func setGain(_ i: Int, _ g: Double) { updateBand(i) { $0.gain = (g * 10).rounded() / 10 } }
 
-    func addBand(freq: Double = 1000, gain: Double = 0) {
-        guard settings.mode == .parametric, settings.bands.count < maxBands else { return }
-        settings.bands.append(Band(type: .peak, freq: clamp(freq, 20, 20000), gain: clamp(gain, -range, range), q: 1))
-        settings.presetID = "custom"
-        selected = settings.bands.count - 1
-    }
-
-    func removeSelectedBand() {
-        guard settings.mode == .parametric, settings.bands.count > 1 else { return }
-        settings.bands.remove(at: selectedIndex)
-        settings.presetID = "custom"
-        selected = max(0, selectedIndex - 1)
-    }
-
-    func applyPreset(_ id: String) {
+    /// `automatic`: lo aplica el detector; si lo elige la persona, se apaga el modo automático.
+    func applyPreset(_ id: String, automatic: Bool = false) {
         guard let p = Presets.all.first(where: { $0.id == id }) else { return }
+        if !automatic { autoGenre = false }
         var s = settings
-        s.mode = .parametric
-        s.bands = p.bands
+        s.graphicGains = p.gains.map { clamp($0, -s.range, s.range) }
         s.presetID = p.id
         settings = s
-        selected = clamp(selected, 0, p.bands.count - 1)
-    }
-
-    func setMode(_ m: EQMode) {
-        guard m != settings.mode else { return }
-        settings.mode = m
-        selected = m == .graphic ? 5 : 0
+        eqEnabled = true
     }
 
     func setRange(_ r: Double) {
         var s = settings
         s.range = r
-        s.bands = s.bands.map { var b = $0; b.gain = clamp(b.gain, -r, r); return b }
         s.graphicGains = s.graphicGains.map { clamp($0, -r, r) }
         settings = s
+    }
+
+    func setEnvironment(_ e: AcousticEnvironment) {
+        var fx = effects
+        fx.environment = e
+        fx.width = e.acoustics.width
+        fx.enabled = true
+        effects = fx
+    }
+
+    func applySpatialPreset(_ sp: SpatialPreset) {
+        let v = sp.values
+        var s = spatial
+        s.azimuth = v.azimuth; s.elevation = v.elevation; s.depth = v.depth
+        s.enabled = true
+        spatial = s
+    }
+
+    func matchesSpatialPreset(_ sp: SpatialPreset) -> Bool {
+        let v = sp.values
+        return abs(spatial.azimuth - v.azimuth) < 0.5 && abs(spatial.elevation - v.elevation) < 0.5 && abs(spatial.depth - v.depth) < 0.005
+    }
+
+    /// Ganancia lineal del volumen: 0 % = silencio, curva de 40 dB para que el control se sienta natural.
+    var volumeGain: Float {
+        guard !muted, volume > 0.001 else { return 0 }
+        return Float(pow(10, (volume - 1) * 40 / 20))
     }
 
     func compensatePreamp() {
@@ -192,6 +235,13 @@ final class EQModel {
         var systemWide: Bool
         var selectedApps: [String]
         var outputUID: String
+        var eqEnabled: Bool?
+        var effects: SoundEffectsSettings?
+        var spatial: SpatialSettings?
+        var enhance: EnhancementSettings?
+        var volume: Double?
+        var muted: Bool?
+        var autoGenre: Bool?
     }
 
     private static let key = "ecualizador.estado.v1"
@@ -209,7 +259,9 @@ final class EQModel {
         let p = Persisted(settings: settings, slotA: slotA, slotB: slotB, ab: ab, bypass: bypass, targetID: targetID,
                           autoGain: autoGain, limiter: limiter, ceiling: ceiling, showPre: showPre, showPost: showPost,
                           holdPeaks: holdPeaks, engineEnabled: engineEnabled, systemWide: systemWide,
-                          selectedApps: Array(selectedApps), outputUID: outputUID)
+                          selectedApps: Array(selectedApps), outputUID: outputUID,
+                          eqEnabled: eqEnabled, effects: effects, spatial: spatial, enhance: enhance,
+                          volume: volume, muted: muted, autoGenre: autoGenre)
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 
@@ -217,14 +269,33 @@ final class EQModel {
         guard let data = UserDefaults.standard.data(forKey: Self.key),
               let p = try? JSONDecoder().decode(Persisted.self, from: data) else { return }
         loading = true
-        settings = p.settings
-        slotA = p.slotA; slotB = p.slotB; ab = p.ab
+        settings = Self.migrated(p.settings)
+        slotA = p.slotA.map(Self.migrated); slotB = p.slotB.map(Self.migrated); ab = p.ab
         bypass = p.bypass; targetID = p.targetID; autoGain = p.autoGain
         limiter = p.limiter; ceiling = p.ceiling
         showPre = p.showPre; showPost = p.showPost; holdPeaks = p.holdPeaks
         engineEnabled = p.engineEnabled; systemWide = p.systemWide
         selectedApps = Set(p.selectedApps); outputUID = p.outputUID
+        eqEnabled = p.eqEnabled ?? true
+        effects = p.effects ?? SoundEffectsSettings()
+        spatial = p.spatial ?? SpatialSettings()
+        enhance = p.enhance ?? EnhancementSettings()
+        volume = p.volume ?? 1
+        muted = p.muted ?? false
+        autoGenre = p.autoGenre ?? false
         loading = false
+    }
+
+    /// Ajustes guardados por versiones con modo paramétrico: si venían de un preset, se usan sus 10 ganancias.
+    private static func migrated(_ s: EQSettings) -> EQSettings {
+        var s = s
+        if s.graphicGains.count != graphicFrequencies.count {
+            s.graphicGains = Array(repeating: 0, count: graphicFrequencies.count)
+        }
+        if let p = Presets.all.first(where: { $0.id == s.presetID }) {
+            s.graphicGains = p.gains.map { clamp($0, -s.range, s.range) }
+        }
+        return s
     }
 
     // MARK: - Parámetros para el kernel
@@ -241,6 +312,9 @@ final class EQModel {
         p.bypass = bypass ? 1 : 0
         p.limiter = limiter ? 1 : 0
         p.ceiling = Float(pow(10, ceiling / 20))
+        p.eqEnabled = eqEnabled ? 1 : 0
+        p.volume = volumeGain
+        EffectsDSP.fill(&p, effects: effects, spatial: spatial, enhance: enhance, sampleRate: sampleRate)
         return p
     }
 }

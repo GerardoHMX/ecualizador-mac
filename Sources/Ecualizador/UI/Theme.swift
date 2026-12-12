@@ -55,6 +55,7 @@ struct SectionLabel: View {
         Text(text.uppercased())
             .font(.system(size: 11, weight: .semibold))
             .tracking(0.6)
+            .lineLimit(1)
             .foregroundStyle(Theme.dim)
     }
 }
@@ -66,6 +67,8 @@ struct ChipStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: compact ? 11 : 12, weight: .medium))
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, compact ? 8 : 12)
             .frame(minHeight: compact ? 26 : 30)
             .foregroundStyle(selected ? Color(hex: 0x16120A) : Color(hex: 0xC9D0DB))
@@ -85,5 +88,50 @@ struct SwitchToggle: View {
             .tint(tint)
             .labelsHidden()
             .controlSize(.small)
+    }
+}
+
+/// Coloca las vistas en filas y salta a la siguiente cuando no caben (para grupos de chips).
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 4
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let w = rows.map(\.width).max() ?? 0
+        let h = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width.map { min($0, w) } ?? w, height: h)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for i in row.indices {
+                let size = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var cur = Row()
+        for i in subviews.indices {
+            let size = subviews[i].sizeThatFits(.unspecified)
+            let needed = cur.indices.isEmpty ? size.width : cur.width + spacing + size.width
+            if needed > width && !cur.indices.isEmpty {
+                rows.append(cur)
+                cur = Row(indices: [i], width: size.width, height: size.height)
+            } else {
+                cur.indices.append(i); cur.width = needed; cur.height = max(cur.height, size.height)
+            }
+        }
+        if !cur.indices.isEmpty { rows.append(cur) }
+        return rows
     }
 }

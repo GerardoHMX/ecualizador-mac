@@ -37,9 +37,10 @@ struct LevelPanel: View {
                     Button { model.targetID = tg.id } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tg.label).font(.system(size: 13, weight: .semibold, design: .monospaced))
-                            Text(tg.desc).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
+                            Text(tg.desc).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .padding(.horizontal, 10).padding(.vertical, 8)
                         .background(on ? Color(hex: 0x2A2112) : Theme.field, in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Theme.accent : Theme.chipBorder))
@@ -52,8 +53,9 @@ struct LevelPanel: View {
 
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Igualar sonoridad").font(.system(size: 13, weight: .medium))
+                    Text("Igualar sonoridad").font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Text("Ganancia automática \(formatDB(m.autoGainDB)) dB").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer()
                 SwitchToggle(isOn: $model.autoGain).help("Ajusta el volumen al objetivo")
@@ -76,16 +78,18 @@ struct LevelPanel: View {
 
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Limitador").font(.system(size: 13, weight: .medium))
+                    Text("Limitador").font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Text("Reducción \(String(format: "%.1f", m.limiterGR)) dB").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
-                Spacer()
+                .layoutPriority(-1)
+                Spacer(minLength: 4)
                 Picker("", selection: $model.ceiling) {
                     Text("−0.1 dBTP").tag(-0.1)
                     Text("−1 dBTP").tag(-1.0)
                     Text("−2 dBTP").tag(-2.0)
                 }
-                .labelsHidden().frame(width: 100)
+                .labelsHidden().fixedSize()
                 .help("Pico máximo permitido")
                 SwitchToggle(isOn: $model.limiter).help("Evita picos sobre el techo")
             }
@@ -119,7 +123,7 @@ struct LevelPanel: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.system(size: 11)).foregroundStyle(Theme.muted)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(signed ? formatDB(v) : formatLevel(v)).font(.system(size: 15, weight: .semibold, design: .monospaced))
+                Text(signed ? formatDB(v) : formatLevel(v)).font(.system(size: 15, weight: .semibold, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
                 Text(unit).font(.system(size: 11)).foregroundStyle(Theme.dim)
             }
         }

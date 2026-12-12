@@ -1,17 +1,24 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Ecualizador: curva de ecualización paramétrica sobre el analizador de espectro" width="100%">
+  <img src="docs/banner.svg" alt="Ecualizador: curva de ecualización de 10 bandas sobre el analizador de espectro" width="100%">
 </p>
 
 # Ecualizador para Mac
 
-Ecualizador paramétrico de sistema para macOS. Intercepta el audio de **cualquier app o navegador** (Spotify, Safari, Chrome, Brave, Zoom… o todo el sistema), lo ecualiza en tiempo real y lo envía a tus bocinas o audífonos, con analizador de espectro y medición de sonoridad en LUFS.
+Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el audio de **cualquier app o navegador** (Spotify, Safari, Chrome, Brave, Zoom… o todo el sistema), lo ecualiza en tiempo real y lo envía a tus bocinas o audífonos, con analizador de espectro y medición de sonoridad en LUFS.
 
 ## Funciones
 
-- **Bandas paramétricas**: hasta 10, con tipo (campana, shelf de graves/agudos, corte de graves/agudos, notch), frecuencia de **20 Hz a 20 kHz**, ganancia y **factor Q** (0.1 – 18) con su ancho en octavas.
-- **Dos formas de editar**: arrastrando los puntos sobre la curva o con faders verticales (barras). Doble clic en la gráfica añade una banda.
-- **Modo gráfico** de 10 bandas ISO (31 Hz – 16 kHz) con Q global.
+- **Ecualizador gráfico de 10 bandas** ISO (31 Hz, 63 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz y 16 kHz) con **factor Q** global (0.1 – 18) y rango de ±6 a ±18 dB.
+- **Dos formas de editar**: arrastrando los puntos de la curva hacia arriba o abajo, o con los faders verticales. Doble clic en un punto lo regresa a 0 dB.
 - **Graves, medios y agudos**: tres perillas de ±12 dB que se suman a la curva.
+- **Cuatro controles independientes**, cada uno con su propio interruptor:
+  - **Ecualizador**: presets por género musical (rock, pop, electrónica, hip-hop, reggaetón, regional mexicano, salsa, R&B, jazz, clásica, metal, acústico, blues, country, reggae y lo-fi), además de los generales.
+    Con **Automático según la música**, la app escucha lo que suena y elige el preset: reconoce instrumentos y voces con el clasificador de sonidos de macOS (saxofón, acordeón, orquesta, guitarra eléctrica, sintetizador, rap…) y los combina con el balance de graves y agudos. Si detecta habla (podcasts, videos) usa el preset de diálogos. Todo se analiza en la Mac; la detección es aproximada y cambia de preset sólo tras varios segundos de evidencia.
+  - **Efectos de sonido**: entornos acústicos tipo surround (sala de estar, estudio, club, sala de conciertos, cine, catedral, estadio y anfiteatro), con intensidad y amplitud estéreo.
+  - **Audio espacial**: sonido 3D para audífonos, con dirección, altura y profundidad ajustables.
+  - **Mejoras de audio**: refuerzo de graves, claridad, realce de voces y diálogos, y modo nocturno (compresión).
+- **Volumen general** de la fuente interceptada, con silencio.
+- **Restablecer todo**: devuelve el sonido a los valores de fábrica, sin tocar «Igualar sonoridad», el limitador, las apps interceptadas ni la salida.
 - **Analizador de espectro** pre y post EQ, con retención de picos.
 - **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
 - **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
@@ -29,7 +36,8 @@ Ecualizador paramétrico de sistema para macOS. Intercepta el audio de **cualqui
  Dispositivo agregado privado (tap + salida elegida)
         │  IOProc en tiempo real
         ▼
- Kernel DSP en C: preamp → hasta 16 biquads → auto-ganancia → limitador
+ Kernel DSP en C: preamp → EQ (hasta 16 biquads) → mejoras → audio espacial
+                  → entorno acústico → auto-ganancia → limitador → volumen
         │                         │
         ▼                         ▼  ring buffers sin bloqueos
  Bocinas / audífonos       Analizador: FFT 8192 (vDSP) + medición BS.1770
@@ -40,7 +48,7 @@ Ecualizador paramétrico de sistema para macOS. Intercepta el audio de **cualqui
 
 1. **Captura.** La app crea un *process tap* de Core Audio (macOS 14.2+) para las apps elegidas, o para todo el sistema excepto ella misma. El audio original queda silenciado mientras se captura.
 2. **Ruteo.** Un dispositivo agregado privado une el tap con la salida elegida, para que entrada y salida compartan reloj.
-3. **Procesamiento.** En cada bloque de audio, un kernel en C seguro para tiempo real (sin memoria dinámica ni bloqueos) aplica el preamp, la cascada de filtros biquad (RBJ, doble precisión), la ganancia automática y el limitador. La interfaz publica los coeficientes nuevos mediante un *seqlock*, así que mover la curva nunca detiene el audio.
+3. **Procesamiento.** En cada bloque de audio, un kernel en C seguro para tiempo real (sin memoria dinámica ni bloqueos) aplica el preamp, la cascada de filtros biquad (RBJ, doble precisión), las mejoras, el audio espacial (sombra de cabeza de Brown–Duda, diferencia interaural de tiempo, señales de la pinna para la altura y reflexiones tempranas para la profundidad), el entorno acústico (reflexiones tempranas y reverberación tipo Freeverb), la ganancia automática, el limitador y el volumen. La interfaz publica los coeficientes nuevos mediante un *seqlock*, así que mover la curva nunca detiene el audio.
 4. **Análisis.** El audio antes y después del EQ se copia a buffers circulares. Un hilo aparte calcula la FFT, la sonoridad con ponderación K, el true peak con sobremuestreo 4× y la ganancia necesaria para alcanzar el objetivo de nivel.
 5. **Interfaz.** SwiftUI dibuja la curva, el espectro y los medidores; todo cambio se guarda automáticamente.
 

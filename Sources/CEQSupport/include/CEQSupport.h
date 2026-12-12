@@ -23,6 +23,40 @@ typedef struct {
     int32_t bypass;                // 1 = señal sin procesar
     int32_t limiter;               // 1 = limitador activo
     float ceiling;                 // techo lineal del limitador
+    float volume;                  // volumen general lineal (se aplica al final, tras el analizador)
+    double sampleRate;
+
+    int32_t eqEnabled;             // 1 = aplicar las bandas (coef)
+
+    // Mejoras de audio
+    int32_t enhance;
+    int32_t enCount;               // filtros estéreo de mejora (graves, claridad)
+    eq_coef enCoef[4];
+    int32_t dialog;                // realce de diálogos sobre el canal medio
+    eq_coef dialogCoef;
+    float dialogSide;              // ganancia lineal del canal lateral
+    int32_t comp;                  // compresor (modo nocturno)
+    float compThresh;              // dB
+    float compRatio;
+    float compMakeup;              // dB
+
+    // Audio espacial (virtualización binaural)
+    int32_t spatial;
+    float spIpsiB0, spIpsiB1, spIpsiA1;      // sombra de cabeza, oído del mismo lado
+    float spContraB0, spContraB1, spContraA1; // sombra de cabeza, oído opuesto
+    float spItd;                   // diferencia interaural de tiempo (muestras)
+    float spGain;                  // ganancia directa (distancia)
+    float spEarly;                 // nivel de reflexiones tempranas
+    float spErScale;               // muestras por milisegundo × escala de distancia
+    eq_coef spCoef[3];             // pinna / elevación / absorción del aire
+
+    // Efectos de sonido (entorno acústico)
+    int32_t surround;
+    float rvFeedback, rvDamp, rvWet, rvDry, rvWidth;
+    float rvScale;                 // tamaño de sala (escala de retardos)
+    float rvPredelay;              // muestras
+    float rvEarly;                 // nivel de reflexiones tempranas
+    float stWidth;                 // ancho estéreo M/S del sonido directo
 } eq_params;
 
 typedef struct eq_kernel eq_kernel;

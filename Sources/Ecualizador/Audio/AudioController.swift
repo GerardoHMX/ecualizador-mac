@@ -20,6 +20,7 @@ final class AudioController {
     @ObservationIgnored private let kernel: OpaquePointer
     @ObservationIgnored private let engine = TapEngine()
     @ObservationIgnored private var analyzer: Analyzer!
+    @ObservationIgnored private var detector: GenreDetector!
     @ObservationIgnored private var current: RoutingConfig?
     @ObservationIgnored private var pending: DispatchWorkItem?
 
@@ -32,6 +33,17 @@ final class AudioController {
             DispatchQueue.main.async { MainActor.assumeIsolated { meters?.apply(snap) } }
         }
         analyzer.start()
+        detector = GenreDetector { [weak model] d in
+            DispatchQueue.main.async { MainActor.assumeIsolated { model?.applyDetection(d) } }
+        }
+        detector.configure(sampleRate: sampleRate)
+        let det = detector!
+        analyzer.setPreSink { ptr, n in det.feed(ptr, frames: n) }
+        detector.setEnabled(model.autoGenre)
+        model.onAutoGenreChange = { [weak self] in
+            guard let self else { return }
+            detector.setEnabled(self.model.autoGenre)
+        }
 
         model.onSoundChange = { [weak self] in self?.pushParams() }
         model.onLevelChange = { [weak self] in self?.pushAnalyzerConfig() }
@@ -106,6 +118,7 @@ final class AudioController {
             latencyMs = Double(engine.bufferFrames) / engine.sampleRate * 1000
             outputName = engine.outputName
             analyzer.configure(sampleRate: sampleRate)
+            detector.configure(sampleRate: sampleRate)
             state = .running
         } catch {
             current = want
