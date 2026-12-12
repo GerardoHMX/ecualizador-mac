@@ -6,6 +6,8 @@
 
 Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el audio de **cualquier app o navegador** (Spotify, Safari, Chrome, Brave, Zoom… o todo el sistema), lo ecualiza en tiempo real y lo envía a tus bocinas o audífonos, con analizador de espectro y medición de sonoridad en LUFS.
 
+**Sitio web:** [gerardohmx.github.io/ecualizador-mac](https://gerardohmx.github.io/ecualizador-mac/) · **Descarga:** [Ecualizador.dmg](https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg)
+
 <p align="center">
   <img src="docs/captura-principal.png" alt="Ventana principal: curva de 10 bandas, analizador de espectro, controles de sonido y medidores de nivel" width="100%">
 </p>
@@ -107,4 +109,4 @@ Si te quedas sin sonido, pulsa **Encendido** para apagar la captura o sal desde 
 | `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, los cuatro controles de sonido, panel de banda, tono y medidores. |
 | `scripts/build_app.sh` | Compila y empaqueta `build/Ecualizador.app`. |
 | `scripts/package.sh` | Genera `build/Ecualizador.dmg` universal (Apple Silicon + Intel) para distribuir. |
-| `docs/` | Imagen del proyecto y capturas de pantalla. |
+| `docs/` | Sitio web (GitHub Pages: `index.html`, `styles.css`, `main.js`), imagen del proyecto y capturas de pantalla. |

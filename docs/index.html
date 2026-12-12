@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ecualizador para Mac · 10 bandas, surround, audio espacial y EQ automático</title>
+  <meta name="description" content="Ecualizador gratuito para todo el audio de tu Mac: 10 bandas, presets por género que se eligen solos, efectos surround, audio espacial 3D, mejoras de sonido y medición LUFS.">
+  <link rel="canonical" href="https://gerardohmx.github.io/ecualizador-mac/">
+  <meta name="theme-color" content="#0C0E12">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:title" content="Ecualizador para Mac">
+  <meta property="og:description" content="10 bandas, presets por género que se eligen solos, surround, audio espacial 3D y medición LUFS para todo el audio de tu Mac. Gratis.">
+  <meta property="og:url" content="https://gerardohmx.github.io/ecualizador-mac/">
+  <meta property="og:image" content="https://gerardohmx.github.io/ecualizador-mac/og.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Ecualizador para Mac">
+  <meta name="twitter:description" content="10 bandas, EQ automático por género, surround, audio espacial 3D y LUFS. Gratis para macOS.">
+  <meta name="twitter:image" content="https://gerardohmx.github.io/ecualizador-mac/og.jpg">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#opciones">Saltar al contenido</a>
+
+  <!-- Navegación -->
+  <header class="nav" id="nav">
+    <a class="brand" href="#inicio" aria-label="Ecualizador, inicio">
+      <img src="icon.png" alt="" width="28" height="28">
+      <span>Ecualizador</span>
+    </a>
+    <nav class="nav-links" aria-label="Secciones">
+      <a href="#opciones">Opciones</a>
+      <a href="#como-usar">Cómo usar</a>
+      <a href="#instalar">Instalar</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-ghost btn-sm" data-share type="button" aria-label="Compartir esta página">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+        <span>Compartir</span>
+      </button>
+      <a class="btn btn-primary btn-sm" data-download href="https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        <span>Descargar</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero" id="inicio">
+      <div class="parallax-layer glow glow-a" data-speed="0.35" aria-hidden="true"></div>
+      <div class="parallax-layer glow glow-b" data-speed="0.2" aria-hidden="true"></div>
+      <div class="parallax-layer glow glow-c" data-speed="0.5" aria-hidden="true"></div>
+      <div class="parallax-layer hero-grid" data-speed="0.15" aria-hidden="true"></div>
+
+      <div class="floating" aria-hidden="true">
+        <span class="float-chip chip-amber" data-speed="-0.25" style="--x:8%;--y:22%">−14 LUFS</span>
+        <span class="float-chip chip-green" data-speed="-0.45" style="--x:84%;--y:18%">● Procesando</span>
+        <span class="float-chip chip-blue" data-speed="-0.15" style="--x:80%;--y:60%">Sala de conciertos</span>
+        <span class="float-chip chip-purple" data-speed="-0.35" style="--x:5%;--y:66%">Claridad 30 %</span>
+      </div>
+
+      <div class="hero-inner">
+        <p class="eyebrow reveal">Gratis · macOS 14.2 o posterior · Apple Silicon e Intel</p>
+        <h1 class="reveal">Tu Mac, con el sonido <span class="grad">que siempre quisiste.</span></h1>
+        <p class="lead reveal">Ecualizador de 10 bandas para <strong>todo el audio del sistema</strong>: Spotify, YouTube, Safari, Zoom… Con presets por género que se eligen solos, efectos surround, audio espacial 3D y medición de sonoridad.</p>
+        <div class="cta-row reveal">
+          <a class="btn btn-primary btn-lg" data-download href="https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            <span>Descargar para Mac</span>
+          </a>
+          <button class="btn btn-ghost btn-lg" data-share type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            <span>Compartir</span>
+          </button>
+        </div>
+        <p class="release-meta reveal" data-release-meta>Versión 1.2.0 · archivo .dmg de 2.4 MB</p>
+      </div>
+
+      <div class="hero-eq reveal" aria-hidden="true">
+        <canvas id="heroEq"></canvas>
+      </div>
+      <a class="scroll-hint" href="#app" aria-label="Ver más"><span></span></a>
+    </section>
+
+    <!-- Vista de la app con inclinación 3D -->
+    <section class="showcase" id="app" aria-label="Captura de la aplicación">
+      <div class="showcase-stage">
+        <figure class="tilt" id="tilt">
+          <img src="captura-principal.png" width="1126" height="790" loading="lazy"
+               alt="Ventana del Ecualizador: curva de 10 bandas sobre el analizador de espectro, los controles de sonido y los medidores de nivel">
+          <div class="tilt-shine" aria-hidden="true"></div>
+        </figure>
+      </div>
+      <div class="stats">
+        <div class="stat reveal"><b>10</b><span>bandas ISO<br>31 Hz – 16 kHz</span></div>
+        <div class="stat reveal"><b>24</b><span>presets, 16 de<br>ellos por género</span></div>
+        <div class="stat reveal"><b>8</b><span>entornos<br>acústicos</span></div>
+        <div class="stat reveal"><b>0</b><span>latencia extra<br>en el EQ</span></div>
+      </div>
+    </section>
+
+    <!-- Opciones -->
+    <section class="section" id="opciones">
+      <div class="section-head reveal">
+        <p class="eyebrow">Opciones</p>
+        <h2>Cuatro controles. <span class="grad">Un sonido a tu medida.</span></h2>
+        <p class="lead">Cada uno tiene su propio interruptor: enciende sólo lo que quieras y combínalos como prefieras.</p>
+      </div>
+
+      <!-- 1. Ecualizador -->
+      <article class="feature reveal" style="--tint:var(--amber)">
+        <div class="feature-copy">
+          <span class="feature-num">01</span>
+          <h3>Ecualizador por género</h3>
+          <p>Diez bandas con frecuencias fijas y 16 presets pensados para cada estilo: rock, pop, electrónica, hip-hop, reggaetón, regional mexicano, salsa, jazz, clásica y más. Arrastra los puntos de la curva o usa los faders.</p>
+          <div class="auto-box">
+            <div class="auto-head">
+              <span class="pulse" aria-hidden="true"></span>
+              <b>Automático según la música</b>
+            </div>
+            <p>La app escucha lo que suena, reconoce instrumentos, voces, sub-bajo y tempo, y elige el preset por ti. Todo se analiza en tu Mac.</p>
+            <p class="auto-status" id="autoStatus" aria-live="polite">Escuchando…</p>
+          </div>
+        </div>
+        <div class="feature-demo">
+          <div class="demo-card">
+            <div class="demo-top">
+              <span class="demo-label">Prueba un preset</span>
+              <span class="demo-value" id="presetName">Calidez + claridad</span>
+            </div>
+            <canvas id="presetEq" class="demo-canvas" aria-label="Curva de ecualización del preset elegido" role="img"></canvas>
+            <div class="chips" id="presetChips" role="group" aria-label="Presets"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Efectos de sonido -->
+      <article class="feature feature-rev reveal" style="--tint:var(--blue)">
+        <div class="feature-copy">
+          <span class="feature-num">02</span>
+          <h3>Efectos de sonido · surround</h3>
+          <p>Lleva tu música a otro lugar: ocho entornos acústicos con reflexiones y reverberación reales, desde una sala de estar hasta una catedral o un estadio. Ajusta la intensidad y abre la imagen estéreo a tu alrededor.</p>
+          <ul class="ticks">
+            <li>Sala de estar, estudio, club y cine</li>
+            <li>Sala de conciertos, catedral, estadio y anfiteatro</li>
+            <li>Intensidad y amplitud estéreo ajustables</li>
+          </ul>
+        </div>
+        <div class="feature-demo">
+          <div class="demo-card">
+            <div class="demo-top">
+              <span class="demo-label">Entorno</span>
+              <span class="demo-value" id="envName">Sala de conciertos</span>
+            </div>
+            <canvas id="roomCanvas" class="demo-canvas demo-tall" aria-label="Animación de las reflexiones del entorno elegido" role="img"></canvas>
+            <div class="chips" id="envChips" role="group" aria-label="Entornos acústicos"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Audio espacial -->
+      <article class="feature reveal" style="--tint:var(--green)">
+        <div class="feature-copy">
+          <span class="feature-num">03</span>
+          <h3>Audio espacial 3D</h3>
+          <p>Coloca el sonido alrededor de tu cabeza. Dos bocinas virtuales que puedes abrir hacia los lados, subir o bajar, y alejar para ganar profundidad. Diseñado para audífonos.</p>
+          <ul class="ticks">
+            <li><b>Dirección</b>: de un escenario frontal a un sonido envolvente</li>
+            <li><b>Altura</b>: el sonido sube o baja respecto a tus oídos</li>
+            <li><b>Profundidad</b>: más distancia y más ambiente</li>
+          </ul>
+        </div>
+        <div class="feature-demo">
+          <div class="demo-card">
+            <div class="demo-top">
+              <span class="demo-label">Vista superior</span>
+              <span class="demo-value">Mueve los controles</span>
+            </div>
+            <svg id="spatialSvg" class="spatial" viewBox="0 0 320 240" role="img" aria-label="Posición de las bocinas virtuales alrededor de la cabeza">
+              <g id="rings"></g>
+              <g id="rays"></g>
+              <g id="head">
+                <path d="M152 101 L160 88 L168 101 Z" fill="#C9D0DB"/>
+                <ellipse cx="160" cy="120" rx="20" ry="22" fill="#C9D0DB"/>
+                <rect x="134" y="112" width="7" height="16" rx="3" fill="#8E97A6"/>
+                <rect x="179" y="112" width="7" height="16" rx="3" fill="#8E97A6"/>
+              </g>
+              <g id="speakers"></g>
+            </svg>
+            <div class="sliders">
+              <label>Dirección <output id="azOut">±45°</output>
+                <input type="range" id="az" min="10" max="90" value="45"></label>
+              <label>Altura <output id="elOut">0°</output>
+                <input type="range" id="el" min="-30" max="45" value="0"></label>
+              <label>Profundidad <output id="dpOut">30 %</output>
+                <input type="range" id="dp" min="0" max="100" value="30"></label>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Mejoras -->
+      <article class="feature feature-rev reveal" style="--tint:var(--purple)">
+        <div class="feature-copy">
+          <span class="feature-num">04</span>
+          <h3>Mejoras de audio</h3>
+          <p>Cuatro ajustes rápidos que se suman a todo lo demás, cada uno con su propio nivel.</p>
+        </div>
+        <div class="feature-demo">
+          <div class="enh-grid">
+            <div class="enh"><span class="enh-ico">♪</span><b>Refuerzo de graves</b><p>Más cuerpo y pegada en los bajos, sin embarrar los medios.</p><i style="--v:.4"></i></div>
+            <div class="enh"><span class="enh-ico">✦</span><b>Claridad</b><p>Presencia y brillo en los agudos para escuchar cada detalle.</p><i style="--v:.3"></i></div>
+            <div class="enh"><span class="enh-ico">❝</span><b>Voces y diálogos</b><p>Las voces al frente de la música y los efectos: ideal para series.</p><i style="--v:.6"></i></div>
+            <div class="enh"><span class="enh-ico">☾</span><b>Modo nocturno</b><p>Sube lo suave y controla lo fuerte para escuchar a bajo volumen.</p><i style="--v:.5"></i></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Y además -->
+      <div class="extras">
+        <h3 class="reveal">Y además</h3>
+        <div class="extras-grid">
+          <div class="extra reveal"><b>Volumen general</b><p>Control de volumen y silencio para todo lo que se captura.</p></div>
+          <div class="extra reveal"><b>Igualar sonoridad</b><p>Lleva todo a −14 LUFS (u otro objetivo) para que ninguna canción suene más fuerte que otra.</p></div>
+          <div class="extra reveal"><b>Limitador true peak</b><p>Evita la saturación aunque subas mucho la curva.</p></div>
+          <div class="extra reveal"><b>Analizador de espectro</b><p>Ve el sonido antes y después del ecualizador, con retención de picos.</p></div>
+          <div class="extra reveal"><b>Medidores LUFS</b><p>Sonoridad momentánea, a corto plazo e integrada (ITU-R BS.1770), true peak y RMS.</p></div>
+          <div class="extra reveal"><b>Por app o todo el sistema</b><p>Ecualiza sólo Spotify y el navegador, o todo lo que suene en la Mac.</p></div>
+          <div class="extra reveal"><b>Comparación A/B</b><p>Guarda dos ajustes y alterna entre ellos al instante.</p></div>
+          <div class="extra reveal"><b>Restablecer</b><p>Vuelve a los valores de fábrica con un clic.</p></div>
+          <div class="extra reveal"><b>Barra de menús</b><p>Enciende, cambia de preset o silencia sin abrir la ventana.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cómo usar -->
+    <section class="section how" id="como-usar">
+      <div class="section-head reveal">
+        <p class="eyebrow">Cómo usar</p>
+        <h2>Listo en <span class="grad">menos de un minuto.</span></h2>
+      </div>
+      <div class="how-grid">
+        <div class="how-visual">
+          <div class="how-sticky">
+            <img src="captura-controles.png" width="812" height="668" loading="lazy"
+                 alt="Los cuatro controles de la app: Ecualizador con modo automático, Efectos de sonido, Audio espacial y Mejoras de audio">
+          </div>
+        </div>
+        <ol class="steps" id="steps">
+          <li class="step"><span class="step-n">1</span><div><h3>Reproduce algo</h3><p>Pon música o un video en cualquier app. En la app, el estado debe decir <b>Procesando</b>.</p></div></li>
+          <li class="step"><span class="step-n">2</span><div><h3>Elige tu sonido</h3><p>En <b>Ecualizador</b>, toca un género o activa <b>Automático según la música</b>. También puedes arrastrar los puntos de la curva.</p></div></li>
+          <li class="step"><span class="step-n">3</span><div><h3>Añade ambiente</h3><p>Enciende <b>Efectos de sonido</b> y elige un entorno, o <b>Audio espacial</b> si usas audífonos.</p></div></li>
+          <li class="step"><span class="step-n">4</span><div><h3>Pule los detalles</h3><p>En <b>Mejoras de audio</b> sube graves, claridad o voces. Activa el <b>Modo nocturno</b> para escuchar bajito.</p></div></li>
+          <li class="step"><span class="step-n">5</span><div><h3>Compara</h3><p>Pulsa <b>Bypass</b> para oír el sonido original y <b>A/B</b> para alternar entre dos ajustes.</p></div></li>
+          <li class="step"><span class="step-n">6</span><div><h3>Elige qué ecualizar</h3><p>Apaga <b>Todo el sistema</b> para elegir sólo algunas apps. <b>Restablecer</b> vuelve todo a como estaba.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Instalar -->
+    <section class="section install" id="instalar">
+      <div class="section-head reveal">
+        <p class="eyebrow">Instalar</p>
+        <h2>Tres pasos.</h2>
+      </div>
+      <div class="install-grid">
+        <div class="install-card reveal">
+          <span class="install-n">1</span>
+          <h3>Descarga y arrastra</h3>
+          <p>Abre <b>Ecualizador.dmg</b> y arrastra la app a <b>Aplicaciones</b>.</p>
+          <a class="btn btn-primary" data-download href="https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg">Descargar .dmg</a>
+        </div>
+        <div class="install-card reveal">
+          <span class="install-n">2</span>
+          <h3>Ábrela la primera vez</h3>
+          <p>La app no está certificada por Apple, así que la Mac la bloqueará: pulsa <b>Listo</b>, ve a <i>Ajustes del Sistema › Privacidad y seguridad</i> y pulsa <b>Abrir de todos modos</b>.</p>
+        </div>
+        <div class="install-card reveal">
+          <span class="install-n">3</span>
+          <h3>Da permiso de audio</h3>
+          <p>Cuando pida grabar el audio del sistema, pulsa <b>Permitir</b>. Es lo que le deja ecualizar el sonido de las demás apps.</p>
+        </div>
+      </div>
+      <p class="note reveal">Requiere macOS 14.2 o posterior. ¿Te quedaste sin sonido? Pulsa <b>Encendido</b> para apagar la captura o sal desde el ícono de la barra de menús.</p>
+    </section>
+
+    <!-- Compartir y descargar -->
+    <section class="final" id="compartir">
+      <div class="parallax-layer glow glow-d" data-speed="0.25" aria-hidden="true"></div>
+      <div class="final-inner reveal">
+        <img src="icon.png" alt="" width="96" height="96" class="final-icon">
+        <h2>Haz que tu Mac suene mejor.</h2>
+        <p class="lead">Gratis y con el código en GitHub. Si te gusta, compártelo.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" data-download href="https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            <span>Descargar para Mac</span>
+          </a>
+        </div>
+        <div class="share-row" aria-label="Compartir en">
+          <button class="share-btn" type="button" data-copy><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Copiar enlace</span></button>
+          <a class="share-btn" data-net="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="share-btn" data-net="x" target="_blank" rel="noopener">X</a>
+          <a class="share-btn" data-net="facebook" target="_blank" rel="noopener">Facebook</a>
+          <a class="share-btn" data-net="linkedin" target="_blank" rel="noopener">LinkedIn</a>
+          <a class="share-btn" data-net="telegram" target="_blank" rel="noopener">Telegram</a>
+          <a class="share-btn" data-net="email">Correo</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Ecualizador para Mac</span>
+    <a href="https://github.com/GerardoHMX/ecualizador-mac" target="_blank" rel="noopener">Código en GitHub</a>
+    <a href="https://github.com/GerardoHMX/ecualizador-mac/releases" target="_blank" rel="noopener">Todas las versiones</a>
+  </footer>
+
+  <!-- Menú de compartir (cuando el navegador no tiene el menú nativo) -->
+  <div class="sheet" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="shareTitle">Compartir</h2>
+        <button class="sheet-close" type="button" data-close aria-label="Cerrar">×</button>
+      </div>
+      <div class="sheet-link">
+        <input type="text" readonly id="shareUrl" aria-label="Enlace de la página">
+        <button class="btn btn-primary btn-sm" type="button" data-copy>Copiar</button>
+      </div>
+      <div class="share-row">
+        <a class="share-btn" data-net="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="share-btn" data-net="x" target="_blank" rel="noopener">X</a>
+        <a class="share-btn" data-net="facebook" target="_blank" rel="noopener">Facebook</a>
+        <a class="share-btn" data-net="linkedin" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="share-btn" data-net="telegram" target="_blank" rel="noopener">Telegram</a>
+        <a class="share-btn" data-net="email">Correo</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="main.js" defer></script>
+</body>
+</html>
