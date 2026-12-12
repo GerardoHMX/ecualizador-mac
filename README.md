@@ -6,6 +6,10 @@
 
 Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el audio de **cualquier app o navegador** (Spotify, Safari, Chrome, Brave, Zoom… o todo el sistema), lo ecualiza en tiempo real y lo envía a tus bocinas o audífonos, con analizador de espectro y medición de sonoridad en LUFS.
 
+<p align="center">
+  <img src="docs/captura-principal.png" alt="Ventana principal: curva de 10 bandas, analizador de espectro, controles de sonido y medidores de nivel" width="100%">
+</p>
+
 ## Funciones
 
 - **Ecualizador gráfico de 10 bandas** ISO (31 Hz, 63 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz y 16 kHz) con **factor Q** global (0.1 – 18) y rango de ±6 a ±18 dB.
@@ -23,6 +27,10 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 - **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
 - **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
 - **Por app o todo el sistema**, salida a cualquier dispositivo, presets, comparación **A/B** e ícono en la barra de menús.
+
+<p align="center">
+  <img src="docs/captura-controles.png" alt="Los cuatro controles: Ecualizador por género con modo automático, Efectos de sonido, Audio espacial y Mejoras de audio" width="80%">
+</p>
 
 ## Cómo funciona
 
@@ -78,9 +86,11 @@ La primera vez macOS pide permiso de **grabación de audio del sistema**. Si lo 
 ## Uso rápido
 
 1. Reproduce algo en cualquier app y verifica que el estado diga **Procesando**.
-2. Elige un preset o arrastra los puntos de la curva; compara con **Bypass**.
-3. Elige un objetivo (por ejemplo −14 LUFS) con **Igualar sonoridad** activado.
-4. Para ecualizar sólo algunas apps, apaga **Todo el sistema** y activa las que quieras.
+2. En **Ecualizador**, elige un género o activa **Automático según la música**; también puedes arrastrar los puntos de la curva. Compara con **Bypass**.
+3. Si quieres, enciende **Efectos de sonido** (elige un entorno), **Audio espacial** (mejor con audífonos) o **Mejoras de audio**.
+4. Ajusta el **volumen general** en la barra superior; **Restablecer** devuelve todo a los valores de fábrica.
+5. Elige un objetivo (por ejemplo −14 LUFS) con **Igualar sonoridad** activado.
+6. Para ecualizar sólo algunas apps, apaga **Todo el sistema** y activa las que quieras.
 
 **Música del iPhone:** activa *Receptor AirPlay* en la Mac (*Ajustes › General › AirDrop y Handoff*) y envía el audio del iPhone a la Mac; el ecualizador lo procesa como cualquier otra app.
 
@@ -90,11 +100,11 @@ Si te quedas sin sonido, pulsa **Encendido** para apagar la captura o sal desde 
 
 | Ruta | Contenido |
 |---|---|
-| `Sources/CEQSupport/` | Kernel DSP en C, ring buffers y medidor BS.1770 (ponderación K + true peak). |
-| `Sources/Ecualizador/Audio/` | Process tap, dispositivo agregado, catálogo de apps y salidas, controlador del motor. |
+| `Sources/CEQSupport/` | Kernel DSP en C: EQ, mejoras, audio espacial, entorno acústico (reverberación), limitador, volumen, ring buffers y medidor BS.1770. |
+| `Sources/Ecualizador/Audio/` | Process tap, dispositivo agregado, catálogo de apps y salidas, controlador del motor y detector automático del tipo de música. |
 | `Sources/Ecualizador/DSP/` | Diseño de biquads y analizador (FFT, LUFS, auto-ganancia). |
-| `Sources/Ecualizador/Model/` | Bandas, presets, objetivos de nivel, A/B y persistencia. |
-| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, panel de banda, tono y medidores. |
+| `Sources/Ecualizador/Model/` | Bandas, presets por género, efectos, objetivos de nivel, A/B y persistencia. |
+| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, los cuatro controles de sonido, panel de banda, tono y medidores. |
 | `scripts/build_app.sh` | Compila y empaqueta `build/Ecualizador.app`. |
 | `scripts/package.sh` | Genera `build/Ecualizador.dmg` universal (Apple Silicon + Intel) para distribuir. |
-| `docs/banner.svg` | Imagen del proyecto. |
+| `docs/` | Imagen del proyecto y capturas de pantalla. |
