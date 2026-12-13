@@ -25,10 +25,11 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
   - **Mejoras de audio**: refuerzo de graves, claridad, realce de voces y diálogos, y modo nocturno (compresión).
 - **Volumen general hasta 200 %** (+12 dB de refuerzo, con un limitador de seguridad que evita la saturación), silencio y **balance izquierda/derecha**. Pulsa el porcentaje junto al volumen para verlos.
 - **Volumen en HDMI y DisplayPort**: muchas pantallas no dejan que macOS cambie su volumen (las teclas no hacen nada). La app lo detecta, lo indica bajo *Salida* y permite controlarlo con su propio volumen o con ⌃⌥⌘↑ / ⌃⌥⌘↓ (requiere *Todo el sistema*).
-- **Restablecer todo**: devuelve el sonido a los valores de fábrica, sin tocar «Igualar sonoridad», el limitador, las apps interceptadas ni la salida.
+- **Restablecer todo**: devuelve el sonido a los valores de fábrica (incluidos el volumen de cada app y el balance), sin tocar «Igualar sonoridad», el limitador, las apps interceptadas ni la salida.
 - **Analizador de espectro** pre y post EQ, con retención de picos.
 - **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
 - **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
+- **Volumen por app**: cada app que suena tiene su propio volumen (0–100 %) y botón de silencio en *Fuentes interceptadas*, como el mezclador de Windows. Se recuerda por app; *Todas las apps al 100 %* lo quita.
 - **Por app o todo el sistema**, salida a cualquier dispositivo, presets, comparación **A/B** e ícono en la barra de menús.
 - **Ajustes por salida**: cada dispositivo (bocinas, audífonos, AirPods…) recuerda su propio sonido y se aplica solo al cambiar de salida.
 - **Atajos de teclado globales** (funcionan aunque la ventana esté cerrada, con un aviso en pantalla):
@@ -57,7 +58,8 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
  Apps (Spotify, Safari, Chrome…)
         │
         ▼
- Core Audio Process Tap ── silencia la ruta original para no oírla doble
+ Core Audio Process Taps ── silencian la ruta original para no oírla doble
+ (una compartida + una por cada app con volumen propio)
         │
         ▼
  Dispositivo agregado privado (tap + salida elegida)
@@ -73,7 +75,7 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
                           Interfaz SwiftUI (~30 fps)
 ```
 
-1. **Captura.** La app crea un *process tap* de Core Audio (macOS 14.2+) para las apps elegidas, o para todo el sistema excepto ella misma. El audio original queda silenciado mientras se captura.
+1. **Captura.** La app crea un *process tap* de Core Audio (macOS 14.2+) para las apps elegidas, o para todo el sistema excepto ella misma, más uno aparte por cada app con volumen propio. El kernel mezcla las capturas, cada una con su ganancia. El audio original queda silenciado mientras se captura.
 2. **Ruteo.** Un dispositivo agregado privado une el tap con la salida elegida, para que entrada y salida compartan reloj.
 3. **Procesamiento.** En cada bloque de audio, un kernel en C seguro para tiempo real (sin memoria dinámica ni bloqueos) aplica el preamp, la cascada de filtros biquad (RBJ, doble precisión), las mejoras, el audio espacial (sombra de cabeza de Brown–Duda, diferencia interaural de tiempo, señales de la pinna para la altura y reflexiones tempranas para la profundidad), el entorno acústico (reflexiones tempranas y reverberación tipo Freeverb), la ganancia automática, el limitador y el volumen. La interfaz publica los coeficientes nuevos mediante un *seqlock*, así que mover la curva nunca detiene el audio.
 4. **Análisis.** El audio antes y después del EQ se copia a buffers circulares. Un hilo aparte calcula la FFT, la sonoridad con ponderación K, el true peak con sobremuestreo 4× y la ganancia necesaria para alcanzar el objetivo de nivel.
@@ -127,7 +129,7 @@ La primera vez macOS pide permiso de **grabación de audio del sistema**. Si lo 
 2. En **Ecualizador**, elige un género o activa **Automático según la música**; también puedes arrastrar los puntos de la curva. Compara con **Bypass**.
 3. Si quieres, enciende **Efectos de sonido** (elige un entorno), **Audio espacial** (mejor con audífonos) o **Mejoras de audio**.
 4. Ajusta el **volumen general** en la barra superior; **Restablecer** devuelve todo a los valores de fábrica.
-5. Elige un objetivo (por ejemplo −14 LUFS) con **Igualar sonoridad** activado.
+5. Si quieres que todo suene parejo, activa **Igualar sonoridad** (viene apagado) y elige un objetivo, por ejemplo −14 LUFS.
 6. Para ecualizar sólo algunas apps, apaga **Todo el sistema** y activa las que quieras.
 7. En **Automatización**, activa **Ajustes por salida** para que audífonos y bocinas tengan cada uno su sonido, y usa los atajos ⌃⌥⌘ sin abrir la ventana.
 

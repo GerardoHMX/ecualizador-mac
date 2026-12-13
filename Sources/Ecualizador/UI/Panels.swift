@@ -19,7 +19,9 @@ struct SourcesPanel: View {
     }
 
     private var summary: String {
-        let what = model.systemWide ? "Todo el sistema" : "\(model.selectedApps.count) apps"
+        var what = model.systemWide ? "Todo el sistema" : "\(model.selectedApps.count) apps"
+        let custom = model.customVolumeKeys.count
+        if custom > 0 { what += " · \(custom) con volumen propio" }
         switch controller.state {
         case .running: return "Procesando · \(what) → \(controller.outputName)"
         case .stopped: return "Iniciando…"
@@ -59,15 +61,25 @@ struct SourcesPanel: View {
                             .font(.system(size: 12)).foregroundStyle(Theme.dim)
                     }
                     ForEach(catalog.apps) { app in
-                        AppRow(app: app,
-                               on: model.systemWide || model.selectedApps.contains(app.key),
-                               locked: model.systemWide) { on in
-                            if on { model.selectedApps.insert(app.key) } else { model.selectedApps.remove(app.key) }
+                        let on = model.systemWide || model.selectedApps.contains(app.key)
+                        VStack(alignment: .leading, spacing: 4) {
+                            AppRow(app: app, on: on, locked: model.systemWide) { on in
+                                if on { model.selectedApps.insert(app.key) } else { model.selectedApps.remove(app.key) }
+                            }
+                            // Sólo en apps que suenan o ya tienen volumen propio, para no llenar la lista.
+                            if on && (app.isPlaying || model.hasCustomVolume(app.key)) {
+                                AppVolumeRow(key: app.key, name: app.name)
+                            }
                         }
                     }
                 }
             }
-            .frame(maxHeight: 330)
+            .frame(maxHeight: 380)
+            if !model.customVolumeKeys.isEmpty {
+                Button("Todas las apps al 100 %") { model.resetAppVolumes() }
+                    .buttonStyle(ChipStyle(compact: true))
+                    .help("Quitar el volumen propio de cada app")
+            }
 
             Divider().overlay(Theme.border)
             VStack(alignment: .leading, spacing: 6) {
@@ -120,6 +132,43 @@ private struct AppRow: View {
                 .disabled(locked)
                 .help(locked ? "Desactiva «Todo el sistema» para elegir apps" : "Activar/desactivar EQ en esta app")
         }
+    }
+}
+
+/// Volumen propio de una app: silencio, deslizador 0–100 % y porcentaje. Doble clic = 100 %.
+private struct AppVolumeRow: View {
+    @Environment(EQModel.self) private var model
+    let key: String
+    let name: String
+
+    var body: some View {
+        let v = model.appVolume(key)
+        let muted = model.isAppMuted(key)
+        let custom = model.hasCustomVolume(key)
+        HStack(spacing: 6) {
+            Button { model.toggleAppMute(key) } label: {
+                Image(systemName: muted || v < 0.005 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 10))
+                    .frame(width: 18, height: 18)
+                    .foregroundStyle(muted ? Theme.red : (custom ? Theme.accent : Theme.dim))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(muted ? "Quitar silencio a \(name)" : "Silenciar \(name)")
+            Slider(value: Binding(get: { v }, set: { model.setAppVolume(key, $0 > 0.97 ? 1 : $0) }), in: 0...1)
+                .controlSize(.mini)
+                .tint(custom ? Theme.accent : Theme.dim)
+                .help("Volumen de \(name) · doble clic en el porcentaje = 100 %")
+            Text(muted ? "Mudo" : "\(Int((v * 100).rounded())) %")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(custom ? Theme.accent : Theme.dim)
+                .frame(width: 38, alignment: .trailing)
+                .onTapGesture(count: 2) { model.setAppVolume(key, 1); if model.isAppMuted(key) { model.toggleAppMute(key) } }
+        }
+        .padding(.leading, 38)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Volumen de \(name)")
+        .accessibilityValue(muted ? "Silenciada" : "\(Int((v * 100).rounded())) por ciento")
     }
 }
 

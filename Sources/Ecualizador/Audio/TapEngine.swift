@@ -3,11 +3,18 @@ import CEQSupport
 import CoreAudio
 import Foundation
 
-/// Qué capturar y a dónde enviarlo.
-struct RoutingConfig: Equatable {
+/// Una captura: todo el sistema menos `excluded`, o la mezcla de `processes`.
+struct TapSpec: Equatable {
     var global: Bool
-    var processObjects: [AudioObjectID]   // modo por app
-    var excluded: [AudioObjectID]         // modo global (nuestro propio proceso)
+    var processes: [AudioObjectID] = []
+    var excluded: [AudioObjectID] = []
+    /// App con volumen propio (bundle ID); nil = captura compartida, a volumen 100 %.
+    var appKey: String?
+}
+
+/// Qué capturar y a dónde enviarlo. Las capturas llegan al kernel en este mismo orden.
+struct RoutingConfig: Equatable {
+    var taps: [TapSpec]
     var outputUID: String
 }
 
@@ -17,7 +24,8 @@ final class TapEngine {
     private(set) var bufferFrames: UInt32 = 512
     private(set) var outputName = ""
 
-    private var tapID = AudioObjectID(kAudioObjectUnknown)
+    private var tapIDs: [AudioObjectID] = []
+    private var tapUUIDs: [UUID] = []
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
     private let ioQueue = DispatchQueue(label: "ecualizador.io", qos: .userInteractive)
@@ -25,7 +33,7 @@ final class TapEngine {
     func start(_ config: RoutingConfig, kernel: OpaquePointer) throws {
         stop()
         do {
-            try createTap(config)
+            for t in config.taps { try createTap(t) }
             try createAggregate(outputUID: config.outputUID)
             try startIO(kernel: kernel)
         } catch {
@@ -42,31 +50,31 @@ final class TapEngine {
         procID = nil
         if aggregateID != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(aggregateID) }
         aggregateID = AudioObjectID(kAudioObjectUnknown)
-        if tapID != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tapID) }
-        tapID = AudioObjectID(kAudioObjectUnknown)
+        tapIDs.forEach { AudioHardwareDestroyProcessTap($0) }
+        tapIDs.removeAll()
+        tapUUIDs.removeAll()
     }
 
     deinit { stop() }
 
     // MARK: - Pasos
 
-    private var tapUUID = UUID()
-
-    private func createTap(_ config: RoutingConfig) throws {
+    private func createTap(_ spec: TapSpec) throws {
         let desc: CATapDescription
-        if config.global {
-            desc = CATapDescription(stereoGlobalTapButExcludeProcesses: config.excluded)
+        if spec.global {
+            desc = CATapDescription(stereoGlobalTapButExcludeProcesses: spec.excluded)
         } else {
-            desc = CATapDescription(stereoMixdownOfProcesses: config.processObjects)
+            desc = CATapDescription(stereoMixdownOfProcesses: spec.processes)
         }
-        tapUUID = UUID()
-        desc.uuid = tapUUID
+        let uuid = UUID()
+        desc.uuid = uuid
         desc.name = "Ecualizador Tap"
         desc.isPrivate = true
         desc.muteBehavior = .mutedWhenTapped   // el audio original se silencia: sólo se oye el ecualizado
         var id = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateProcessTap(desc, &id), "No se pudo crear el tap de audio")
-        tapID = id
+        tapIDs.append(id)
+        tapUUIDs.append(uuid)
     }
 
     private func createAggregate(outputUID: String) throws {
@@ -89,7 +97,7 @@ final class TapEngine {
             "stacked": false,
             "tapautostart": true,
             "subdevices": [["uid": uid]],
-            "taps": [["uid": tapUUID.uuidString, "drift": true]],
+            "taps": tapUUIDs.map { ["uid": $0.uuidString, "drift": true] },
         ]
         var id = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateAggregateDevice(description as CFDictionary, &id), "No se pudo crear el dispositivo agregado")

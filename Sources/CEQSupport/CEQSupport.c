@@ -140,6 +140,7 @@ struct eq_kernel {
     float volCur;
     float balLCur, balRCur;          // ganancias de balance suavizadas
     float boostLim;                  // limitador de seguridad del volumen > 100 %
+    float tapCur[EQ_MAX_TAPS];       // ganancias por captura, suavizadas
 
     // Mejoras
     double enZ[4][2][2];
@@ -179,6 +180,7 @@ eq_kernel *eq_kernel_create(void) {
     k->balLCur = 1.0f;
     k->balRCur = 1.0f;
     k->boostLim = 1.0f;
+    for (int t = 0; t < EQ_MAX_TAPS; t++) k->tapCur[t] = 1.0f;
     k->compEnv = -120.0f;
     atomic_store(&k->agBits, f2u(1.0f));
     atomic_store(&k->limBits, f2u(1.0f));
@@ -213,6 +215,8 @@ static void pull_params(eq_kernel *k) {
     if (s1 != s2) return;
     if (tmp.count < 0) tmp.count = 0;
     if (tmp.count > EQ_MAX_FILTERS) tmp.count = EQ_MAX_FILTERS;
+    if (tmp.tapCount < 0) tmp.tapCount = 0;
+    if (tmp.tapCount > EQ_MAX_TAPS) tmp.tapCount = EQ_MAX_TAPS;
     k->local = tmp;
 }
 
@@ -349,6 +353,24 @@ static uint32_t buffer_frames(const AudioBuffer *b) {
     return b->mDataByteSize / (uint32_t)(sizeof(float) * ch);
 }
 
+/// Suma una captura (intercalada estéreo o mono) a la entrada, con su ganancia suavizada (~10 ms).
+static void mix_tap(eq_kernel *k, const AudioBuffer *b, uint32_t frames, float target, float *cur) {
+    float g = *cur;
+    if (!b->mData) { *cur = target; return; }
+    uint32_t ch = b->mNumberChannels ? b->mNumberChannels : 1;
+    uint32_t n = buffer_frames(b);
+    if (n > frames) n = frames;
+    const float *src = (const float *)b->mData;
+    for (uint32_t i = 0; i < n; i++) {
+        g += (target - g) * 0.002f;
+        float l = src[i * ch];
+        float r = ch >= 2 ? src[i * ch + 1] : l;
+        k->inL[i] += l * g;
+        k->inR[i] += r * g;
+    }
+    *cur = fabsf(g - target) < 1e-6f ? target : g;
+}
+
 void eq_kernel_process(eq_kernel *k, const AudioBufferList *input, AudioBufferList *output) {
     if (!output || output->mNumberBuffers == 0) return;
 
@@ -359,7 +381,17 @@ void eq_kernel_process(eq_kernel *k, const AudioBufferList *input, AudioBufferLi
     // --- Entrada: el tap va en los últimos buffers del agregado ---
     memset(k->inL, 0, frames * sizeof(float));
     memset(k->inR, 0, frames * sizeof(float));
-    if (input && input->mNumberBuffers > 0) {
+    pull_params(k);
+    const int taps = k->local.tapCount;
+    if (taps > 1 && input && input->mNumberBuffers > 0) {
+        // Varias capturas: una por app con volumen propio (y el resto), cada una con su ganancia.
+        uint32_t nb = input->mNumberBuffers;
+        uint32_t n = (uint32_t)taps < nb ? (uint32_t)taps : nb;
+        for (uint32_t t = 0; t < n; t++) {
+            float target = k->local.tapGain[t] < 0 ? 0 : (k->local.tapGain[t] > 4 ? 4 : k->local.tapGain[t]);
+            mix_tap(k, &input->mBuffers[nb - n + t], frames, target, &k->tapCur[t]);
+        }
+    } else if (input && input->mNumberBuffers > 0) {
         uint32_t nb = input->mNumberBuffers;
         const AudioBuffer *last = &input->mBuffers[nb - 1];
         if (last->mData && last->mNumberChannels >= 2) {
@@ -388,7 +420,18 @@ void eq_kernel_process(eq_kernel *k, const AudioBufferList *input, AudioBufferLi
         }
     }
 
-    pull_params(k);
+    // Una sola captura con ganancia propia (p. ej. todas las apps elegidas con el mismo volumen).
+    if (taps == 1) {
+        float target = k->local.tapGain[0] < 0 ? 0 : (k->local.tapGain[0] > 4 ? 4 : k->local.tapGain[0]);
+        float g = k->tapCur[0];
+        for (uint32_t i = 0; i < frames; i++) {
+            g += (target - g) * 0.002f;
+            k->inL[i] *= g;
+            k->inR[i] *= g;
+        }
+        k->tapCur[0] = fabsf(g - target) < 1e-6f ? target : g;
+    }
+
     const eq_params *p = &k->local;
     const float agTarget = u2f(atomic_load_explicit(&k->agBits, memory_order_relaxed));
 

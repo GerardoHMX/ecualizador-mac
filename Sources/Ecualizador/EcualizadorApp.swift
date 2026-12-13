@@ -62,6 +62,13 @@ struct EcualizadorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     private let state = AppState.shared
 
+    init() {
+        // Sin restauración de ventanas: si la app se cerró con la ventana oculta (barra de menús),
+        // macOS no la volvía a crear y ni el Dock ni ⌃⌥⌘O podían mostrarla. Así siempre existe
+        // y la app decide si mostrarla u ocultarla al abrir.
+        UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
+    }
+
     var body: some Scene {
         Window("Ecualizador", id: "main") {
             ContentView()

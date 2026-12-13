@@ -8,7 +8,7 @@ final class Analyzer {
     struct Config {
         var targetValue: Double = -14
         var metric: TargetMetric = .lufs
-        var autoGain = true
+        var autoGain = false
         var running = false
     }
 

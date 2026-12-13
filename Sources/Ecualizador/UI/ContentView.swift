@@ -135,7 +135,7 @@ private struct HeaderBar: View {
             Button("Restablecer todo", role: .destructive) { model.resetAll() }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("El ecualizador, los efectos de sonido, el audio espacial, las mejoras, el volumen y el objetivo de nivel vuelven a sus valores de fábrica. Se conservan «Igualar sonoridad», el limitador, las apps interceptadas y la salida de audio.")
+            Text("El ecualizador, los efectos de sonido, el audio espacial, las mejoras, el volumen (general y de cada app), el balance y el objetivo de nivel vuelven a sus valores de fábrica. Se conservan «Igualar sonoridad», el limitador, las apps interceptadas y la salida de audio.")
         }
     }
 

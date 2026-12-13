@@ -9,6 +9,7 @@ extern "C" {
 
 #define EQ_MAX_FILTERS 16
 #define EQ_MAX_FRAMES 8192
+#define EQ_MAX_TAPS 16             // capturas (taps) que se mezclan en la entrada
 
 /// Coeficientes normalizados de un biquad (a0 = 1).
 typedef struct {
@@ -60,6 +61,11 @@ typedef struct {
 
     // Salida
     float balance;                 // −1 = sólo izquierda · 0 = centro · +1 = sólo derecha
+
+    // Entrada: varias capturas (una por app con volumen propio + el resto), cada una con su ganancia.
+    // Son los últimos `tapCount` buffers de la entrada, en el mismo orden. 0 = una sola captura a 1.0.
+    int32_t tapCount;
+    float tapGain[EQ_MAX_TAPS];
 } eq_params;
 
 typedef struct eq_kernel eq_kernel;

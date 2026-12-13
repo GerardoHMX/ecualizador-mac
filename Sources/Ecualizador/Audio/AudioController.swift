@@ -69,8 +69,17 @@ final class AudioController {
 
     // MARK: - Parámetros
 
+    /// Apps con captura propia, en el orden de las capturas (nil = captura compartida).
+    @ObservationIgnored private var tapKeys: [String?] = []
+
     private func pushParams() {
         var p = model.kernelParams(sampleRate: sampleRate)
+        p.tapCount = Int32(tapKeys.count)
+        withUnsafeMutableBytes(of: &p.tapGain) { raw in
+            let g = raw.bindMemory(to: Float.self)
+            for i in g.indices { g[i] = 1 }
+            for (i, key) in tapKeys.prefix(g.count).enumerated() { g[i] = key.map(model.appGain) ?? 1 }
+        }
         eq_kernel_set_params(kernel, &p)
     }
 
@@ -91,14 +100,24 @@ final class AudioController {
     private func desiredConfig() -> (RoutingConfig?, String) {
         guard model.engineEnabled else { return (nil, "Ecualizador apagado") }
         let out = model.outputUID.isEmpty ? catalog.defaultOutputUID : model.outputUID
+        // Apps con volumen propio: cada una en su captura (máximo EQ_MAX_TAPS − 1, ordenadas para que la
+        // configuración sea estable); el resto va junto en una captura compartida a 100 %.
+        let custom = model.customVolumeKeys
+        let candidates = catalog.apps.filter { custom.contains($0.key) && (model.systemWide || model.selectedApps.contains($0.key)) }
+        let own = candidates.sorted { $0.key < $1.key }.prefix(Int(EQ_MAX_TAPS) - 1)
+        let ownTaps = own.map { TapSpec(global: false, processes: $0.processObjects.sorted(), appKey: $0.key) }
+        let ownKeys = Set(own.map(\.key))
+
         if model.systemWide {
-            let own = catalog.ownProcessObject
-            guard own != 0 else { return (nil, "No se pudo identificar el proceso propio") }
-            return (RoutingConfig(global: true, processObjects: [], excluded: [own], outputUID: out), "")
+            let me = catalog.ownProcessObject
+            guard me != 0 else { return (nil, "No se pudo identificar el proceso propio") }
+            let excluded = ([me] + own.flatMap(\.processObjects)).sorted()
+            return (RoutingConfig(taps: [TapSpec(global: true, excluded: excluded)] + ownTaps, outputUID: out), "")
         }
-        let objs = catalog.processObjects(for: model.selectedApps)
-        guard !objs.isEmpty else { return (nil, "Elige al menos una app o «Todo el sistema»") }
-        return (RoutingConfig(global: false, processObjects: objs, excluded: [], outputUID: out), "")
+        let shared = catalog.processObjects(for: model.selectedApps.subtracting(ownKeys))
+        let taps = (shared.isEmpty ? [] : [TapSpec(global: false, processes: shared)]) + ownTaps
+        guard !taps.isEmpty else { return (nil, "Elige al menos una app o «Todo el sistema»") }
+        return (RoutingConfig(taps: taps, outputUID: out), "")
     }
 
     private func reconfigure() {
@@ -112,6 +131,9 @@ final class AudioController {
             pushAnalyzerConfig()
             return
         }
+        // Ganancias de cada captura antes de arrancar, para que el kernel nunca las mezcle con el orden anterior.
+        tapKeys = want.taps.map(\.appKey)
+        pushParams()
         do {
             try engine.start(want, kernel: kernel)
             current = want

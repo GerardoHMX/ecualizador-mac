@@ -40,6 +40,10 @@ final class EQModel {
     /// Balance: −1 = sólo izquierda · 0 = centro · +1 = sólo derecha.
     var balance: Double = 0 { didSet { if balance != oldValue { soundChanged() } } }
 
+    // Volumen por app (clave = bundle ID de la app). Sin entrada = 100 %.
+    private(set) var appVolumes: [String: Double] = [:]
+    private(set) var appMuted: Set<String> = []
+
     // A/B
     var ab: ABSlot = .a
     private var slotA: EQSettings?
@@ -47,7 +51,8 @@ final class EQModel {
 
     // Nivel
     var targetID = "l14" { didSet { levelChanged(); onResetIntegrated?() } }
-    var autoGain = true { didSet { levelChanged() } }
+    /// «Igualar sonoridad»: apagado por defecto.
+    var autoGain = false { didSet { levelChanged() } }
     var limiter = true { didSet { soundChanged() } }
     var ceiling: Double = -1 { didSet { soundChanged() } }
 
@@ -173,6 +178,7 @@ final class EQModel {
         spatial = SpatialSettings()
         enhance = EnhancementSettings()
         volume = 1; muted = false; balance = 0
+        resetAppVolumes()
         targetID = "l14"
         showPre = true; showPost = true; holdPeaks = true
         engineEnabled = true
@@ -300,6 +306,48 @@ final class EQModel {
         return balance < 0 ? "I \(pct) %" : "D \(pct) %"
     }
 
+    // MARK: - Volumen por app
+
+    func appVolume(_ key: String) -> Double { appVolumes[key] ?? 1 }
+    func isAppMuted(_ key: String) -> Bool { appMuted.contains(key) }
+    /// La app necesita su propia captura (volumen distinto de 100 % o silenciada).
+    func hasCustomVolume(_ key: String) -> Bool { appMuted.contains(key) || abs(appVolume(key) - 1) > 0.004 }
+    var customVolumeKeys: Set<String> { Set(appVolumes.keys).union(appMuted).filter(hasCustomVolume) }
+
+    /// Ganancia lineal de una app: misma curva que el volumen general hasta 100 %.
+    func appGain(_ key: String) -> Float {
+        let v = appVolume(key)
+        guard !appMuted.contains(key), v > 0.001 else { return 0 }
+        return Float(pow(10, (min(v, 1) - 1) * 40 / 20))
+    }
+
+    func setAppVolume(_ key: String, _ v: Double) {
+        let before = customVolumeKeys
+        let value = clamp(v, 0, 1)
+        if abs(value - 1) < 0.004 { appVolumes[key] = nil } else { appVolumes[key] = value }
+        if value > 0.001 { appMuted.remove(key) }
+        appVolumeChanged(before)
+    }
+
+    func toggleAppMute(_ key: String) {
+        let before = customVolumeKeys
+        if appMuted.contains(key) { appMuted.remove(key) } else { appMuted.insert(key) }
+        appVolumeChanged(before)
+    }
+
+    func resetAppVolumes() {
+        let before = customVolumeKeys
+        appVolumes = [:]; appMuted = []
+        appVolumeChanged(before)
+    }
+
+    /// Cambiar sólo el nivel actualiza las ganancias al instante; si una app entra o sale de
+    /// «volumen propio», hay que rehacer las capturas.
+    private func appVolumeChanged(_ before: Set<String>) {
+        if customVolumeKeys != before { routingChanged() }
+        soundChanged()
+    }
+
     /// Volumen con atajos: pasos de 5 %, con un tope suave en 100 % antes de entrar al refuerzo.
     func stepVolume(_ delta: Double) {
         if muted { muted = false }
@@ -354,6 +402,10 @@ final class EQModel {
         var volume: Double?
         var muted: Bool?
         var balance: Double?
+        var appVolumes: [String: Double]?
+        var appMuted: [String]?
+        /// 2 = «Igualar sonoridad» ya pasó a estar apagado por defecto.
+        var schema: Int?
         var autoGenre: Bool?
         var perDeviceProfiles: Bool?
         var activeDeviceUID: String?
@@ -381,7 +433,8 @@ final class EQModel {
                           holdPeaks: holdPeaks, engineEnabled: engineEnabled, systemWide: systemWide,
                           selectedApps: Array(selectedApps), outputUID: outputUID,
                           eqEnabled: eqEnabled, effects: effects, spatial: spatial, enhance: enhance,
-                          volume: volume, muted: muted, balance: balance, autoGenre: autoGenre,
+                          volume: volume, muted: muted, balance: balance,
+                          appVolumes: appVolumes, appMuted: Array(appMuted), schema: 2, autoGenre: autoGenre,
                           perDeviceProfiles: perDeviceProfiles, activeDeviceUID: activeDeviceUID, activeDeviceName: activeDeviceName,
                           deviceProfiles: deviceProfiles, hotkeysEnabled: hotkeysEnabled, startHidden: startHidden)
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: Self.key) }
@@ -393,7 +446,9 @@ final class EQModel {
         loading = true
         settings = Self.migrated(p.settings)
         slotA = p.slotA.map(Self.migrated); slotB = p.slotB.map(Self.migrated); ab = p.ab
-        bypass = p.bypass; targetID = p.targetID; autoGain = p.autoGain
+        bypass = p.bypass; targetID = p.targetID
+        // Antes venía encendido por defecto: al actualizar se apaga una vez; después se respeta lo que elijas.
+        autoGain = (p.schema ?? 1) >= 2 ? p.autoGain : false
         limiter = p.limiter; ceiling = p.ceiling
         showPre = p.showPre; showPost = p.showPost; holdPeaks = p.holdPeaks
         engineEnabled = p.engineEnabled; systemWide = p.systemWide
@@ -405,6 +460,8 @@ final class EQModel {
         volume = p.volume ?? 1
         muted = p.muted ?? false
         balance = p.balance ?? 0
+        appVolumes = p.appVolumes ?? [:]
+        appMuted = Set(p.appMuted ?? [])
         autoGenre = p.autoGenre ?? false
         perDeviceProfiles = p.perDeviceProfiles ?? false
         activeDeviceUID = p.activeDeviceUID ?? ""
