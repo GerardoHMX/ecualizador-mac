@@ -28,6 +28,7 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 - **Volumen en HDMI y DisplayPort**: muchas pantallas no dejan que macOS cambie su volumen (las teclas no hacen nada). La app lo detecta, lo indica bajo *Salida* y permite controlarlo con su propio volumen o con ⌃⌥⌘↑ / ⌃⌥⌘↓ (requiere *Todo el sistema*).
 - **Restablecer todo**: devuelve el sonido a los valores de fábrica (incluidos el volumen de cada app y el balance), sin tocar «Igualar sonoridad», el limitador, las apps interceptadas ni la salida.
 - **Analizador de espectro** pre y post EQ, con retención de picos.
+- **Tres vistas de la gráfica** (*Vista* sobre la gráfica): **Clásica**; **Barras RGB**, el espectro como barras de LED de rojo (graves) a violeta (agudos) con marca de pico; y **Neón**, una forma de onda de puntos espejada desde 0 dB con degradado rosa → azul y la curva con brillo. En todas se ecualiza igual, arrastrando los puntos.
 - **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
 - **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
 - **Volumen por app**: cada app que suena tiene su propio volumen (0–100 %) y botón de silencio en *Fuentes interceptadas*, como el mezclador de Windows. Se recuerda por app; *Todas las apps al 100 %* lo quita.
@@ -95,7 +96,7 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
    > **¿Por qué aparece?** macOS lo muestra con cualquier app que no esté registrada en el programa de pago de desarrolladores de Apple. Ecualizador es gratuita y por ahora no lo está, así que Apple no la ha revisado. Eso no significa que tenga algo malo: el código completo está en este repositorio, no instala controladores ni servicios y todo el audio se procesa en tu Mac. Sólo pide permiso para grabar el audio del sistema.
 4. Cuando pida permiso para grabar el audio del sistema, pulsa **Permitir**.
 
-Necesitas macOS 14.2 o posterior (Mac con chip Apple o Intel). Si te quedas sin sonido, sal de la app desde el ícono de la barra de menús.
+Necesitas macOS 14.2 o posterior (Mac con chip Apple o Intel). Si rechazaste el permiso de audio, la app no intercepta nada (tu sonido sigue normal) y muestra un aviso con **Abrir Ajustes**; al activarlo y volver a la app, empieza a ecualizar sola. **Abrir ecualizador…** es la primera opción del ícono de la barra de menús (⌘O).
 
 ## Desinstalar
 

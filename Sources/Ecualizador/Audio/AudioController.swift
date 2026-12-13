@@ -1,3 +1,4 @@
+import AppKit
 import CEQSupport
 import CoreAudio
 import Foundation
@@ -7,7 +8,8 @@ import Observation
 @Observable
 @MainActor
 final class AudioController {
-    enum State: Equatable { case stopped, running, idle(String), failed(String) }
+    /// `noPermission`: macOS no deja grabar el audio del sistema; no se intercepta (el sonido sigue normal).
+    enum State: Equatable { case stopped, running, idle(String), failed(String), noPermission }
 
     private(set) var state: State = .stopped
     private(set) var sampleRate: Double = 48000
@@ -23,6 +25,7 @@ final class AudioController {
     @ObservationIgnored private var detector: GenreDetector!
     @ObservationIgnored private var current: RoutingConfig?
     @ObservationIgnored private var pending: DispatchWorkItem?
+    @ObservationIgnored private var askingPermission = false
 
     init(model: EQModel, catalog: SourceCatalog, meters: MeterModel) {
         self.model = model
@@ -55,6 +58,14 @@ final class AudioController {
         pushParams()
         pushAnalyzerConfig()
         scheduleReconfigure(delay: 0.1)
+
+        // Al volver a la app (por ejemplo, tras dar el permiso en Ajustes) se reintenta sola.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.state == .noPermission else { return }
+                self.retry()
+            }
+        }
     }
 
     var isRunning: Bool { state == .running }
@@ -130,6 +141,35 @@ final class AudioController {
             state = .idle(reason)
             pushAnalyzerConfig()
             return
+        }
+        // Sin permiso no se intercepta: el tap entregaría silencio y el audio original quedaría mudo.
+        switch AudioPermission.status() {
+        case .denied?:
+            engine.stop()
+            current = nil
+            if state != .noPermission {
+                state = .noPermission
+                HUD.show("Ecualizador no tiene permiso de audio", icon: "exclamationmark.triangle.fill")
+            }
+            pushAnalyzerConfig()
+            return
+        case .unknown?:
+            engine.stop()
+            current = nil
+            state = .idle("Esperando el permiso para grabar el audio del sistema…")
+            if !askingPermission {
+                askingPermission = true
+                AudioPermission.request { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.askingPermission = false
+                        self?.retry()
+                    }
+                }
+            }
+            pushAnalyzerConfig()
+            return
+        default:
+            break
         }
         // Ganancias de cada captura antes de arrancar, para que el kernel nunca las mezcle con el orden anterior.
         tapKeys = want.taps.map(\.appKey)

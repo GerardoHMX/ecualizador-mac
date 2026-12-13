@@ -60,6 +60,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 TopBar(section: section)
                 Divider().overlay(Theme.border)
+                PermissionBanner()
                 ScrollView {
                     SectionContent(section: section)
                         .padding(20)
@@ -445,6 +446,35 @@ private struct LoudnessBadge: View {
     }
 }
 
+// MARK: - Aviso de permiso de audio
+
+/// Visible en todas las pestañas cuando macOS no deja grabar el audio del sistema.
+private struct PermissionBanner: View {
+    @Environment(AudioController.self) private var controller
+
+    var body: some View {
+        if controller.state == .noPermission {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 18)).foregroundStyle(Theme.red)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ecualizador no tiene permiso para grabar el audio del sistema").font(.system(size: 13, weight: .semibold))
+                    Text("Tu sonido sigue normal, pero sin ecualizar. Actívalo en Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y audio del sistema › Ecualizador. Al volver, la app lo detecta sola.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button("Abrir Ajustes") { NSWorkspace.shared.open(AudioPermission.settingsURL) }
+                    .buttonStyle(ChipStyle(selected: true))
+                Button("Reintentar") { controller.retry() }
+                    .buttonStyle(ChipStyle())
+            }
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .background(Theme.red.opacity(0.12))
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.red.opacity(0.35)).frame(height: 1) }
+        }
+    }
+}
+
 // MARK: - Contenido de cada sección
 
 private struct SectionContent: View {
@@ -725,14 +755,28 @@ private struct VolumePopover: View {
 
 private struct Toolbar: View {
     @Environment(EQModel.self) private var model
+    @AppStorage(GraphStyle.storageKey) private var styleRaw = GraphStyle.clasica.rawValue
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { mode; range; Spacer(minLength: 16); analyzer }
-            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 16) { mode; range }; analyzer }
-            VStack(alignment: .leading, spacing: 8) { mode; range; analyzer }
+            HStack(spacing: 16) { mode; range; Spacer(minLength: 16); view; analyzer }
+            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 16) { mode; range }; HStack(spacing: 16) { view; analyzer } }
+            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 16) { mode; range }; view; analyzer }
+            VStack(alignment: .leading, spacing: 8) { mode; range; view; analyzer }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Estilo de la gráfica: clásica, barras RGB o neón.
+    private var view: some View {
+        HStack(spacing: 4) {
+            SectionLabel("Vista").padding(.trailing, 4)
+            ForEach(GraphStyle.allCases) { st in
+                Button { styleRaw = st.rawValue } label: { Label(st.label, systemImage: st.icon) }
+                    .buttonStyle(ChipStyle(selected: styleRaw == st.rawValue))
+                    .help("Ver la gráfica en estilo \(st.label.lowercased())")
+            }
+        }
     }
 
     private var mode: some View {
@@ -771,6 +815,7 @@ private struct Toolbar: View {
 
 private struct Legend: View {
     @Environment(EQModel.self) private var model
+    @AppStorage(GraphStyle.storageKey) private var styleRaw = GraphStyle.clasica.rawValue
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -790,9 +835,31 @@ private struct Legend: View {
 
     private var keys: some View {
         FlowLayout(spacing: 18, lineSpacing: 6) {
-            HStack(spacing: 6) { RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 16, height: 3); Text("Curva de EQ") }
-            HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Theme.blue).frame(width: 12, height: 12); Text("Espectro post-EQ") }
-            HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0x5B6472)).frame(width: 12, height: 12); Text("Espectro pre-EQ") }
+            switch GraphStyle(rawValue: styleRaw) ?? .clasica {
+            case .clasica:
+                HStack(spacing: 6) { RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 16, height: 3); Text("Curva de EQ") }
+                HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Theme.blue).frame(width: 12, height: 12); Text("Espectro post-EQ") }
+                HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0x5B6472)).frame(width: 12, height: 12); Text("Espectro pre-EQ") }
+            case .barras:
+                HStack(spacing: 6) { RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 16, height: 3); Text("Curva de EQ") }
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(LinearGradient(colors: (0..<6).map { Color(hue: Double($0) / 5 * 0.83, saturation: 0.88, brightness: 1) },
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 28, height: 12)
+                    Text(model.showPost ? "Espectro post-EQ en barras (graves → agudos)" : "Espectro pre-EQ en barras (graves → agudos)")
+                }
+                if model.holdPeaks { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 1).fill(Theme.textSoft).frame(width: 12, height: 3); Text("Pico reciente") } }
+            case .neon:
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2).fill(LinearGradient(gradient: Neon.sweep, startPoint: .leading, endPoint: .trailing)).frame(width: 20, height: 3)
+                    Text("Curva de EQ")
+                }
+                HStack(spacing: 6) {
+                    HStack(spacing: 2) { ForEach(0..<4, id: \.self) { i in Rectangle().fill([Neon.magenta, Neon.violet, Neon.violet, Neon.blue][i]).frame(width: 4, height: 4) } }
+                    Text(model.showPost ? "Espectro post-EQ (espejado desde 0 dB)" : "Espectro pre-EQ (espejado desde 0 dB)")
+                }
+            }
         }
     }
 }

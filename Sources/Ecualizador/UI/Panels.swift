@@ -177,6 +177,17 @@ private struct StatusBox: View {
                 Button("Reintentar") { controller.retry() }
                     .buttonStyle(ChipStyle(compact: true))
                     .help("Volver a crear la captura de audio")
+            case .noPermission:
+                Label("Sin permiso de audio", systemImage: "circle.fill").foregroundStyle(Theme.red)
+                    .font(.system(size: 12, weight: .semibold)).labelStyle(DotLabel())
+                Text("macOS no deja grabar el audio del sistema. Tu sonido sigue normal, sin ecualizar.")
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Button("Abrir Ajustes") { NSWorkspace.shared.open(AudioPermission.settingsURL) }
+                        .buttonStyle(ChipStyle(selected: true, compact: true))
+                    Button("Reintentar") { controller.retry() }
+                        .buttonStyle(ChipStyle(compact: true))
+                }
             }
         }
         .font(.system(size: 11))

@@ -154,10 +154,20 @@ private struct MenuContent: View {
     @Environment(EQModel.self) private var model
     @Environment(LoginItem.self) private var loginItem
     @Environment(Updater.self) private var updater
+    @Environment(AudioController.self) private var controller
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var model = model
+        // Lo primero del menú, con el único ícono y su atajo, para que se encuentre de inmediato.
+        Button {
+            AppState.shared.openMain = { openWindow(id: "main") }
+            AppState.shared.showMainWindow()
+        } label: {
+            Label("Abrir ecualizador…", systemImage: "macwindow")
+        }
+        .keyboardShortcut("o")
+        Divider()
         Toggle("Ecualizador encendido", isOn: $model.engineEnabled)
         Toggle("Bypass", isOn: $model.bypass)
         Toggle("Silenciar", isOn: $model.muted)
@@ -199,16 +209,16 @@ private struct MenuContent: View {
             Toggle("Quitar del Dock al cerrar la ventana", isOn: $model.hideDockWhenClosed)
         }
         Divider()
+        if controller.state == .noPermission {
+            Button("⚠︎ Falta el permiso de audio: abrir Ajustes…") { NSWorkspace.shared.open(AudioPermission.settingsURL) }
+            Divider()
+        }
         if let r = updater.available {
             Button("Instalar la versión \(r.version)…") {
                 AppState.shared.openMain = { openWindow(id: "main") }
                 updater.checkFromMenu()
             }
             Divider()
-        }
-        Button("Abrir ecualizador…") {
-            AppState.shared.openMain = { openWindow(id: "main") }
-            AppState.shared.showMainWindow()
         }
         Button("Buscar actualizaciones…") {
             AppState.shared.openMain = { openWindow(id: "main") }
