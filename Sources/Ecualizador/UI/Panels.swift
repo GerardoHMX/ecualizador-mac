@@ -217,6 +217,7 @@ private struct DotLabel: LabelStyle {
 
 struct BandStrip: View {
     @Environment(EQModel.self) private var model
+    @State private var stripPosition: Int?
     @Environment(\.surfaceOpacity) private var surfaceOpacity
     @AppStorage(SectionKey.bandas.storageKey) private var collapsed = false
 
@@ -236,7 +237,9 @@ struct BandStrip: View {
         let bands = model.viewBands
         let sel = model.selectedIndex
         let r = model.range
-        return ScrollView(.horizontal, showsIndicators: false) {
+        // Con muchas bandas (modo avanzado) no caben todas: barra de desplazamiento visible y la tira
+        // se mueve sola hasta la banda seleccionada (la recién agregada o la que tocas en la gráfica).
+        return ScrollView(.horizontal, showsIndicators: true) {
             HStack(spacing: 8) {
                 ForEach(Array(bands.enumerated()), id: \.offset) { i, b in
                     VStack(spacing: 6) {
@@ -261,9 +264,39 @@ struct BandStrip: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == sel ? Theme.band(i) : Theme.border))
                     .opacity(b.enabled ? 1 : 0.5)
                     .onTapGesture { model.selected = i }
+                    .id(i)
+                }
+                if model.isAdvanced {
+                    Button { model.addBand() } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus").font(.system(size: 16, weight: .semibold))
+                            Text("Agregar").font(.system(size: 11))
+                            Text("\(model.settings.advancedBands.count)/\(advancedMaxBands)").font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(Theme.dim)
+                        }
+                        .frame(width: 66, height: 214)
+                        .foregroundStyle(model.canAddBand ? Theme.textSoft : Theme.dim)
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!model.canAddBand)
+                    .help(model.canAddBand ? "Agregar una banda en el hueco más grande de la curva" : "Máximo \(advancedMaxBands) bandas")
+
                 }
             }
+            .scrollTargetLayout()
             .padding(12)
+            .padding(.bottom, 4)   // espacio para la barra de desplazamiento
+        }
+        // Sólo mueve esta tira (scrollTo movía también la ventana entera).
+        .scrollPosition(id: $stripPosition, anchor: .center)
+        .onChange(of: model.selectedIndex) { _, i in
+            withAnimation(.easeInOut(duration: 0.25)) { stripPosition = i }
+        }
+        .onChange(of: bands.count) { _, _ in
+            withAnimation(.easeInOut(duration: 0.25)) { stripPosition = model.selectedIndex }
         }
     }
 }
@@ -283,20 +316,22 @@ struct BandDetail: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Circle().fill(color).frame(width: 14, height: 14)
-                Text("Banda \(i + 1) · \(formatFrequency(b.freq))")
+                Text("Banda \(i + 1) · \(formatFrequency(b.freq))" + (model.isAdvanced ? " · \(b.type.short)" : ""))
                     .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1)
                     .layoutPriority(-1)
                 Spacer(minLength: 8)
                 Button("Todo a 0 dB") { model.resetGains() }
                     .buttonStyle(ChipStyle())
-                    .help("Poner las 10 bandas en 0 dB")
+                    .help(model.isAdvanced ? "Poner todas las bandas en 0 dB" : "Poner las 10 bandas en 0 dB")
                 CollapseButton(collapsed: $collapsed)
             }
             if collapsed {
                 StatusPill(active: model.eqEnabled,
                            text: "\(formatDB(b.gain)) dB · Q \(String(format: "%.2f", b.q))" + (model.eqEnabled ? "" : " · ecualizador apagado"),
                            tint: color)
+            } else if model.isAdvanced {
+                AdvancedBandEditor(i: i, b: b, color: color, r: r)
             } else {
                 detail(i: i, b: b, color: color, r: r)
             }
@@ -357,6 +392,125 @@ struct BandDetail: View {
                 }
             }
         }
+    }
+}
+
+/// Edición de una banda del modo avanzado: tipo de filtro, frecuencia, ganancia, Q propio, activa y eliminar.
+private struct AdvancedBandEditor: View {
+    @Environment(EQModel.self) private var model
+    let i: Int
+    let b: Band
+    let color: Color
+    let r: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Lista de bandas
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Bandas · \(model.settings.advancedBands.count)/\(advancedMaxBands)")
+                FlowLayout(spacing: 4) {
+                    ForEach(Array(model.viewBands.enumerated()), id: \.element.id) { k, band in
+                        Button(shortFreq(band.freq)) { model.selected = k }
+                            .buttonStyle(ChipStyle(selected: k == i, compact: true))
+                            .opacity(band.enabled ? 1 : 0.5)
+                            .help("Banda \(k + 1): \(band.type.label) en \(formatFrequency(band.freq))")
+                    }
+                    Button { model.addBand() } label: { Label("Agregar", systemImage: "plus") }
+                        .buttonStyle(ChipStyle(compact: true))
+                        .disabled(!model.canAddBand)
+                        .help(model.canAddBand ? "Agregar una banda" : "Máximo \(advancedMaxBands) bandas")
+                }
+            }
+
+            // Tipo, activa y eliminar
+            HStack(spacing: 10) {
+                Picker("", selection: Binding(get: { b.type }, set: { t in model.updateBand(i) { $0.type = t } })) {
+                    ForEach(FilterType.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .frame(maxWidth: 200)
+                .help("Tipo de filtro")
+                Spacer(minLength: 4)
+                Text("Activa").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                SwitchToggle(isOn: Binding(get: { b.enabled }, set: { on in model.updateBand(i) { $0.enabled = on } }))
+                    .help("Escuchar sin esta banda, sin borrarla")
+                Button { model.removeBand(i) } label: { Image(systemName: "trash") }
+                    .buttonStyle(ChipStyle(compact: true))
+                    .disabled(model.settings.advancedBands.count <= 1)
+                    .help("Eliminar esta banda")
+            }
+
+            // Frecuencia (escala logarítmica 20 Hz – 20 kHz)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    SectionLabel("Frecuencia")
+                    Spacer()
+                    NumberField(value: b.freq, digits: 0, unit: "Hz", disabled: false, help: "Escribe la frecuencia (20–20000 Hz)") { v in
+                        if (20...20000).contains(v) { model.updateBand(i) { $0.freq = v } }
+                    }
+                }
+                Slider(value: Binding(get: { log10(b.freq / 20) / 3 },
+                                      set: { p in
+                                          let f = 20 * pow(1000, p)
+                                          model.updateBand(i) { $0.freq = f >= 1000 ? (f / 10).rounded() * 10 : f.rounded() }
+                                      }), in: 0...1)
+                    .tint(color)
+                    .help("Frecuencia central o de corte")
+            }
+
+            // Ganancia (sólo campana y shelves)
+            if b.type.hasGain {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        SectionLabel("Ganancia · ±\(Int(r)) dB")
+                        Spacer()
+                        NumberField(value: b.gain, digits: 1, unit: "dB", disabled: false, help: "Escribe la ganancia") { v in
+                            if (-r...r).contains(v) { model.updateBand(i) { $0.gain = v } }
+                        }
+                    }
+                    Slider(value: Binding(get: { clamp(b.gain, -r, r) }, set: { model.setGain(i, $0) }), in: -r...r)
+                        .tint(color)
+                        .help("Ganancia de la banda")
+                }
+            } else {
+                Text(b.type == .notch ? "Notch: elimina una franja estrecha (útil contra zumbidos o resonancias)."
+                                      : "Corte: deja pasar sólo \(b.type == .highPass ? "lo que está arriba" : "lo que está abajo") de la frecuencia; no tiene ganancia.")
+                    .font(.system(size: 11)).foregroundStyle(Theme.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            // Q de esta banda
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    SectionLabel("Q · \(String(format: "%.2f", Biquad.octaves(forQ: b.q))) oct")
+                    Spacer()
+                    NumberField(value: b.q, digits: 2, unit: "Q", disabled: false, help: "Escribe el factor Q") { v in
+                        if (0.1...18).contains(v) { model.updateBand(i) { $0.q = v } }
+                    }
+                }
+                Slider(value: Binding(get: { log(b.q / 0.1) / log(180) },
+                                      set: { p in model.updateBand(i) { $0.q = (0.1 * pow(180, p) * 100).rounded() / 100 } }),
+                       in: 0...1)
+                    .tint(color)
+                    .help("Ancho de esta banda: bajo = ancho, alto = estrecho")
+                FlowLayout(spacing: 4) {
+                    Text("Ancho ← Q → Estrecho").font(.system(size: 11)).foregroundStyle(Theme.dim).padding(.trailing, 4)
+                    ForEach([0.5, 0.71, 1, 1.41, 2, 4, 8], id: \.self) { q in
+                        Button(q == q.rounded() ? "\(Int(q))" : String(q)) { model.updateBand(i) { $0.q = q } }
+                            .buttonStyle(ChipStyle(selected: abs(b.q - q) < 0.005, compact: true))
+                            .help("Usar este Q")
+                    }
+                }
+            }
+
+            Button("Copiar la curva de 10 bandas") { model.copyGraphicToAdvanced() }
+                .buttonStyle(ChipStyle(compact: true))
+                .help("Reemplazar las bandas avanzadas por la curva actual del modo de 10 bandas")
+        }
+    }
+
+    private func shortFreq(_ f: Double) -> String {
+        f >= 1000 ? (f.truncatingRemainder(dividingBy: 1000) == 0 ? "\(Int(f / 1000))k" : String(format: "%.1fk", f / 1000)) : "\(Int(f.rounded()))"
     }
 }
 

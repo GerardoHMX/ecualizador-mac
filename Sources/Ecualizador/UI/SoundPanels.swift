@@ -120,7 +120,9 @@ private struct EqualizerCard: View {
                   isOn: $model.eqEnabled, toggleHelp: "Encender/apagar el ecualizador (bandas y tono)") {
             VStack(alignment: .leading, spacing: 10) {
                 AutoGenreRow()
-                Picker("", selection: Binding(get: { model.settings.presetID }, set: { model.applyPreset($0) })) {
+                Picker("", selection: Binding(get: { model.isAdvanced ? "advanced" : model.settings.presetID },
+                                              set: { if $0 != "advanced" { model.applyPreset($0) } })) {
+                    if model.isAdvanced { Text("Avanzado (bandas libres)").tag("advanced") }
                     ForEach(PresetGroup.allCases, id: \.self) { g in
                         Section(g.rawValue) {
                             ForEach(Presets.all.filter { $0.group == g }) { Text($0.name).tag($0.id) }
@@ -132,7 +134,8 @@ private struct EqualizerCard: View {
                 .frame(maxWidth: .infinity)
                 .help("Cargar un ajuste predefinido")
 
-                Text(current?.desc.isEmpty == false ? current!.desc
+                Text(model.isAdvanced ? "Modo avanzado: bandas libres. Elegir un preset o género vuelve a 10 bandas (tus bandas avanzadas se guardan)."
+                     : current?.desc.isEmpty == false ? current!.desc
                      : (model.settings.presetID == "custom" ? "Curva personalizada: ajústala en la gráfica o en las bandas." : "Ajuste general."))
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -141,7 +144,7 @@ private struct EqualizerCard: View {
                 FlowLayout(spacing: 4) {
                     ForEach(Presets.genres) { p in
                         Button(p.name) { model.applyPreset(p.id) }
-                            .buttonStyle(ChipStyle(selected: model.settings.presetID == p.id, compact: true))
+                            .buttonStyle(ChipStyle(selected: !model.isAdvanced && model.settings.presetID == p.id, compact: true))
                             .help(p.desc)
                     }
                 }

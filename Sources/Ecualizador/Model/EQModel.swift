@@ -125,17 +125,26 @@ final class EQModel {
     var target: LevelTarget { LevelTarget.all.first { $0.id == targetID } ?? LevelTarget.all[0] }
     var range: Double { settings.range }
 
-    // MARK: - Bandas (ecualizador gráfico de 10 bandas ISO)
+    // MARK: - Bandas (10 bandas ISO o modo avanzado)
 
-    var viewBands: [Band] {
+    var isAdvanced: Bool { settings.mode == .advanced }
+
+    /// 10 bandas ISO con Q global, a partir de las ganancias del modo gráfico.
+    private var graphicBands: [Band] {
         graphicFrequencies.enumerated().map { i, f in
             Band(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", i))!,
                  type: .peak, freq: f, gain: settings.graphicGains[i], q: settings.graphicQ)
         }
     }
 
-    var selectedIndex: Int { clamp(selected, 0, graphicFrequencies.count - 1) }
+    /// Bandas del modo activo (lo que muestran la gráfica, la tira y el detalle).
+    var viewBands: [Band] {
+        isAdvanced && !settings.advancedBands.isEmpty ? settings.advancedBands : graphicBands
+    }
+
+    var selectedIndex: Int { clamp(selected, 0, max(viewBands.count - 1, 0)) }
     var selectedBand: Band { viewBands[selectedIndex] }
+    var canAddBand: Bool { isAdvanced && settings.advancedBands.count < advancedMaxBands }
 
     /// Filtros que suenan (bandas activas + controles de tono).
     var activeFilters: [FilterSpec] {
@@ -166,30 +175,110 @@ final class EQModel {
     // MARK: - Edición
 
     func updateBand(_ i: Int, _ change: (inout Band) -> Void) {
-        guard settings.graphicGains.indices.contains(i) else { return }
-        var b = viewBands[i]
-        change(&b)
         var s = settings
-        s.graphicGains[i] = clamp(b.gain, -s.range, s.range)
-        s.graphicQ = clamp(b.q, 0.1, 18)
-        s.presetID = "custom"
+        if isAdvanced {
+            guard s.advancedBands.indices.contains(i) else { return }
+            var b = s.advancedBands[i]
+            change(&b)
+            b.freq = clamp(b.freq, 20, 20000)
+            b.gain = clamp(b.gain, -s.range, s.range)
+            b.q = clamp(b.q, 0.1, 18)
+            s.advancedBands[i] = b
+        } else {
+            guard s.graphicGains.indices.contains(i) else { return }
+            var b = viewBands[i]
+            change(&b)
+            s.graphicGains[i] = clamp(b.gain, -s.range, s.range)
+            s.graphicQ = clamp(b.q, 0.1, 18)
+            s.presetID = "custom"
+        }
         settings = s
         autoGenre = false
     }
 
     func resetGains() {
         var s = settings
-        s.graphicGains = Array(repeating: 0, count: graphicFrequencies.count)
-        s.presetID = "flat"
+        if isAdvanced {
+            for k in s.advancedBands.indices { s.advancedBands[k].gain = 0 }
+        } else {
+            s.graphicGains = Array(repeating: 0, count: graphicFrequencies.count)
+            s.presetID = "flat"
+        }
         settings = s
         autoGenre = false
+    }
+
+    // MARK: - Modo avanzado
+
+    /// Cambia de modo. La primera vez, el avanzado arranca con la curva de 10 bandas (suena igual).
+    func setMode(_ mode: EQMode) {
+        guard mode != settings.mode else { return }
+        var s = settings
+        if mode == .advanced {
+            if s.advancedBands.isEmpty { s.advancedBands = graphicBands.map { var b = $0; b.id = UUID(); return b } }
+            autoGenre = false
+        }
+        s.mode = mode
+        settings = s
+        selected = min(selected, max(viewBands.count - 1, 0))
+        eqEnabled = true
+    }
+
+    /// Reemplaza las bandas avanzadas por la curva actual de 10 bandas.
+    func copyGraphicToAdvanced() {
+        var s = settings
+        s.advancedBands = graphicBands.map { var b = $0; b.id = UUID(); return b }
+        settings = s
+        selected = 0
+    }
+
+    /// Agrega una banda (campana) en la frecuencia indicada, o en el hueco más grande entre las existentes.
+    func addBand(freq: Double? = nil, gain: Double = 0) {
+        guard canAddBand else { return }
+        var s = settings
+        let f = freq ?? Self.widestGap(in: s.advancedBands.map(\.freq))
+        s.advancedBands.append(Band(type: .peak, freq: clamp(f, 20, 20000), gain: clamp(gain, -s.range, s.range), q: 1.41))
+        s.advancedBands.sort { $0.freq < $1.freq }
+        let newIndex = s.advancedBands.firstIndex { abs($0.freq - clamp(f, 20, 20000)) < 0.01 } ?? 0
+        settings = s
+        selected = newIndex
+        autoGenre = false
+    }
+
+    func removeBand(_ i: Int) {
+        guard isAdvanced, settings.advancedBands.count > 1, settings.advancedBands.indices.contains(i) else { return }
+        var s = settings
+        s.advancedBands.remove(at: i)
+        settings = s
+        selected = min(i, s.advancedBands.count - 1)
+    }
+
+    /// Reordena por frecuencia (al soltar un punto arrastrado) y conserva la selección.
+    func sortAdvancedBands() {
+        guard isAdvanced else { return }
+        let id = selectedBand.id
+        var s = settings
+        s.advancedBands.sort { $0.freq < $1.freq }
+        guard s != settings else { return }
+        settings = s
+        selected = s.advancedBands.firstIndex { $0.id == id } ?? selected
+    }
+
+    /// Centro (en escala logarítmica) del mayor hueco entre 20 Hz y 20 kHz.
+    private static func widestGap(in freqs: [Double]) -> Double {
+        let pts = ([20.0] + freqs.sorted() + [20000]).map(log10)
+        var best = (width: 0.0, center: 3.0)
+        for k in 0..<(pts.count - 1) where pts[k + 1] - pts[k] > best.width {
+            best = (pts[k + 1] - pts[k], (pts[k] + pts[k + 1]) / 2)
+        }
+        return pow(10, best.center)
     }
 
     /// Resultado del detector automático.
     func applyDetection(_ d: GenreDetection) {
         guard autoGenre else { return }
         detected = d
-        if settings.presetID != d.presetID { applyPreset(d.presetID, automatic: true) }
+        if settings.presetID != d.presetID || isAdvanced { applyPreset(d.presetID, automatic: true) }
     }
 
     /// Restablece todo el sonido a los valores de fábrica. Conserva el ruteo (apps, todo el sistema, salida)
@@ -221,7 +310,9 @@ final class EQModel {
         var s = settings
         s.graphicGains = p.gains.map { clamp($0, -s.range, s.range) }
         s.presetID = p.id
+        s.mode = .graphic   // los presets son de 10 bandas; las bandas avanzadas se conservan
         settings = s
+        selected = min(selected, graphicFrequencies.count - 1)
         eqEnabled = true
     }
 
@@ -229,6 +320,7 @@ final class EQModel {
         var s = settings
         s.range = r
         s.graphicGains = s.graphicGains.map { clamp($0, -r, r) }
+        for k in s.advancedBands.indices { s.advancedBands[k].gain = clamp(s.advancedBands[k].gain, -r, r) }
         settings = s
     }
 
@@ -256,7 +348,8 @@ final class EQModel {
     // MARK: - Ajustes por dispositivo de salida
 
     var presetName: String {
-        settings.presetID == "custom" ? "Personalizado" : (Presets.all.first { $0.id == settings.presetID }?.name ?? "Personalizado")
+        if isAdvanced { return "Avanzado · \(settings.advancedBands.count) bandas" }
+        return settings.presetID == "custom" ? "Personalizado" : (Presets.all.first { $0.id == settings.presetID }?.name ?? "Personalizado")
     }
 
     /// Avisa que la salida efectiva cambió. Devuelve `true` si se cargó el sonido guardado de esa salida.
@@ -521,6 +614,7 @@ final class EQModel {
         if let p = Presets.all.first(where: { $0.id == s.presetID }) {
             s.graphicGains = p.gains.map { clamp($0, -s.range, s.range) }
         }
+        if s.mode == .advanced && s.advancedBands.isEmpty { s.mode = .graphic }
         return s
     }
 

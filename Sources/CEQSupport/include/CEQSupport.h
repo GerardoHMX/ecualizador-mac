@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define EQ_MAX_FILTERS 16
+#define EQ_MAX_FILTERS 24           // 20 bandas del modo avanzado + 3 de tono
 #define EQ_MAX_FRAMES 8192
 #define EQ_MAX_TAPS 16             // capturas (taps) que se mezclan en la entrada
 

@@ -50,6 +50,52 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .eyebrow { font: 600 13px/1.2 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); margin-bottom: 14px; }
 .lead { color: var(--muted); font-size: clamp(17px, 1.6vw, 20px); max-width: 640px; }
 
+/* Cómo leer la gráfica */
+.guide-chart { background: var(--panel); border: 1px solid var(--border); border-radius: 22px; padding: clamp(14px, 2.4vw, 26px); }
+.guide-tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+.guide-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border-2); background: var(--bg-2); color: var(--muted); font: 600 14px/1 var(--font); cursor: pointer; transition: all .2s ease; }
+.guide-tab:hover { color: var(--text); }
+.guide-tab[aria-pressed="true"] { color: var(--text); border-color: var(--text); background: var(--panel-2); }
+.guide-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.guide-plot { position: relative; }
+.guide-plot svg { width: 100%; height: auto; display: block; fill: initial; stroke: initial; stroke-width: initial; cursor: crosshair; touch-action: pan-y; }
+.guide-plot text { font-family: var(--mono); }
+.g-xaxis text, .g-yaxis text { fill: var(--dim); }
+.guide-readout { text-align: center; color: var(--muted); font: 500 14px/1.4 var(--mono); margin-top: 8px; min-height: 1.4em; }
+.guide-readout b { color: var(--text); }
+/* Capas que se resaltan según la parte elegida */
+.g-zone rect { transition: opacity .3s ease; opacity: .0; }
+.g-zone text { transition: opacity .3s ease; opacity: .35; font-family: var(--font); font-weight: 600; }
+.g-xaxis text, .g-yaxis text { transition: fill .3s ease; }
+.g-yarea { transition: opacity .3s ease; opacity: 0; }
+.g-ytitle, .g-xtitle { transition: opacity .3s ease; opacity: .55; font-family: var(--font) !important; font-weight: 600; }
+.g-bell { transition: opacity .3s ease; opacity: 0; }
+.g-node { transition: transform .3s ease; transform-box: fill-box; transform-origin: center; }
+.guide-plot[data-part="x"] .g-zone rect { opacity: 1; }
+.guide-plot[data-part="x"] .g-zone text { opacity: 1; }
+.guide-plot[data-part="x"] .g-xaxis text { fill: var(--blue); }
+.guide-plot[data-part="x"] .g-xtitle { opacity: 1; fill: var(--blue); }
+.guide-plot[data-part="y"] .g-yarea { opacity: 1; }
+.guide-plot[data-part="y"] .g-yaxis text { fill: var(--green); }
+.guide-plot[data-part="y"] .g-ytitle { opacity: 1; fill: var(--green); }
+.guide-plot[data-part="bands"] .g-bell { opacity: 1; }
+.guide-plot[data-part="bands"] .g-node { transform: scale(1.25); }
+.guide-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
+.guide-card { padding: 24px; border-radius: 20px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; transition: border-color .25s ease, transform .25s ease; }
+.guide-card:hover { transform: translateY(-2px); }
+.guide-card.active { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
+.guide-kicker { display: block; font: 600 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--c); margin-bottom: 10px; }
+.guide-card h3 { font-size: 22px; margin-bottom: 10px; }
+.guide-card p, .guide-card li { color: var(--muted); font-size: 15.5px; }
+.guide-card ul { margin: 12px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.guide-note { font-size: 14px !important; color: var(--dim) !important; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+@media (max-width: 960px) { .guide-cards { grid-template-columns: 1fr; } }
+/* En pantallas angostas la gráfica conserva un tamaño legible y se desplaza de lado */
+@media (max-width: 680px) {
+  .guide-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; }
+  .guide-scroll svg { min-width: 640px; }
+}
+
 /* Botones */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

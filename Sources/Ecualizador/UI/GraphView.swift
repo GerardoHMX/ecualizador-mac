@@ -50,20 +50,28 @@ struct GraphView: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in drag(v, geo: geo, bands: bands) }
-                    .onEnded { _ in dragIndex = nil }
+                    .onEnded { _ in
+                        dragIndex = nil
+                        model.sortAdvancedBands()
+                    }
             )
             .simultaneousGesture(
                 SpatialTapGesture(count: 2).onEnded { v in
-                    guard let i = nearestNode(v.location, geo: geo, bands: bands) else { return }
-                    model.selected = i
-                    model.setGain(i, 0)
+                    if let i = nearestNode(v.location, geo: geo, bands: bands) {
+                        model.selected = i
+                        model.setGain(i, 0)
+                    } else if model.canAddBand, geo.plot.contains(v.location) {
+                        model.addBand(freq: geo.freq(v.location.x), gain: (geo.gain(v.location.y) * 10).rounded() / 10)
+                    }
                 }
             )
         }
         .background(Theme.graphBG.opacity(surfaceOpacity), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .help("Arrastra un punto hacia arriba o abajo para cambiar su ganancia · Doble clic en un punto: 0 dB")
+        .help(model.isAdvanced
+              ? "Arrastra un punto para mover su frecuencia y ganancia · Doble clic en un punto: 0 dB · Doble clic en un espacio vacío: nueva banda"
+              : "Arrastra un punto hacia arriba o abajo para cambiar su ganancia · Doble clic en un punto: 0 dB")
         .accessibilityElement()
         .accessibilityLabel("Curva de ecualización de 20 Hz a 20 kHz con analizador de espectro")
     }
@@ -87,7 +95,17 @@ struct GraphView: View {
             model.selected = i
         }
         guard let i = dragIndex, bands.indices.contains(i) else { return }
-        model.setGain(i, geo.gain(v.location.y))
+        if model.isAdvanced {
+            // Modo avanzado: frecuencia (horizontal) y ganancia (vertical); los cortes sólo se mueven en frecuencia.
+            let f = geo.freq(v.location.x)
+            let g = (geo.gain(v.location.y) * 10).rounded() / 10
+            model.updateBand(i) { b in
+                b.freq = f >= 1000 ? (f / 10).rounded() * 10 : f.rounded()
+                if b.type.hasGain { b.gain = g }
+            }
+        } else {
+            model.setGain(i, geo.gain(v.location.y))
+        }
     }
 
     // MARK: - Dibujo

@@ -34,6 +34,7 @@
     </a>
     <nav class="nav-links" aria-label="Secciones">
       <a href="#opciones">Opciones</a>
+      <a href="#leer-grafica">La gráfica</a>
       <a href="#como-usar">Cómo usar</a>
       <a href="#instalar">Instalar</a>
       <a href="#desinstalar">Desinstalar</a>
@@ -236,6 +237,68 @@
           <div class="extra reveal"><b>Restablecer</b><p>Vuelve a los valores de fábrica con un clic.</p></div>
           <div class="extra reveal"><b>Barra de menús</b><p>Enciende, cambia de preset o silencia sin abrir la ventana.</p></div>
         </div>
+      </div>
+    </section>
+
+    <!-- Cómo leer la gráfica -->
+    <section class="section guide" id="leer-grafica">
+      <div class="section-head reveal">
+        <p class="eyebrow">Cómo leer la gráfica</p>
+        <h2>Tres cosas y <span class="grad">ya la entiendes.</span></h2>
+        <p class="lead">La curva naranja dice qué parte del sonido sube y cuál baja. Toca cada parte para verla en la gráfica, o pasa el cursor por encima para leer cualquier punto.</p>
+      </div>
+
+      <div class="guide-chart reveal">
+        <div class="guide-tabs" role="group" aria-label="Partes de la gráfica">
+          <button type="button" class="guide-tab" data-part="x" aria-pressed="true"><span class="guide-dot" style="--c:var(--blue)"></span>Eje horizontal</button>
+          <button type="button" class="guide-tab" data-part="y" aria-pressed="false"><span class="guide-dot" style="--c:var(--green)"></span>Eje vertical</button>
+          <button type="button" class="guide-tab" data-part="bands" aria-pressed="false"><span class="guide-dot" style="--c:var(--amber)"></span>Bandas</button>
+        </div>
+        <div class="guide-plot" id="guidePlot" data-part="x">
+          <div class="guide-scroll">
+          <svg id="guideSvg" viewBox="0 0 900 362" role="img"
+               aria-label="Gráfica de ejemplo: frecuencia de 20 Hz a 20 kHz en el eje horizontal, ganancia de −12 a +12 dB en el eje vertical y 10 bandas numeradas sobre la curva"></svg>
+          </div>
+          <p class="guide-readout" id="guideReadout" aria-live="polite">Pasa el cursor por la gráfica</p>
+        </div>
+      </div>
+
+      <div class="guide-cards">
+        <article class="guide-card reveal" data-part="x" style="--c:var(--blue)">
+          <span class="guide-kicker">Eje horizontal · Frecuencia (Hz)</span>
+          <h3>De grave a agudo</h3>
+          <p>De izquierda a derecha va de los sonidos más <b>graves</b> (20 Hz, el retumbe que casi se siente en el pecho) a los más <b>agudos</b> (20 kHz, el «aire» de una grabación).</p>
+          <ul>
+            <li><b>Sub-graves</b> · 20–60 Hz: bombo, retumbe.</li>
+            <li><b>Graves</b> · 60–250 Hz: bajo, cuerpo.</li>
+            <li><b>Medios</b> · 250 Hz–2 kHz: voces, guitarras, piano.</li>
+            <li><b>Presencia</b> · 2–6 kHz: claridad, consonantes.</li>
+            <li><b>Brillo</b> · 6–20 kHz: platillos, aire.</li>
+          </ul>
+          <p class="guide-note">La escala es logarítmica: de 20 a 200 Hz ocupa lo mismo que de 2 a 20 kHz, igual que como lo percibe el oído.</p>
+        </article>
+        <article class="guide-card reveal" data-part="y" style="--c:var(--green)">
+          <span class="guide-kicker">Eje vertical · Ganancia (dB)</span>
+          <h3>Sube o baja</h3>
+          <p>La línea del <b>0</b> es el sonido original. <b>Arriba</b> de 0, esa zona se refuerza; <b>abajo</b>, se atenúa.</p>
+          <ul>
+            <li><b>2–3 dB</b> ya se notan.</li>
+            <li><b>+6 dB</b> duplica la presión sonora.</li>
+            <li>Para el oído, unos <b>+10 dB</b> suenan al doble de volumen.</li>
+          </ul>
+          <p class="guide-note">Suele sonar mejor bajar lo que sobra que subir todo. Si subes mucho, baja el <b>preamp</b> para que no sature.</p>
+        </article>
+        <article class="guide-card reveal" data-part="bands" style="--c:var(--amber)">
+          <span class="guide-kicker">Bandas · los puntos numerados</span>
+          <h3>Un control por punto</h3>
+          <p>Cada punto es una <b>banda</b>: sube o baja el sonido alrededor de su frecuencia. La curva naranja es la suma de todas.</p>
+          <ul>
+            <li><b>10 bandas</b>: frecuencias fijas de 31 Hz a 16 kHz, una por octava, con presets por género.</li>
+            <li><b>Modo avanzado</b>: hasta <b>20 bandas</b> libres, con tipo de filtro (campana, shelf, corte, notch).</li>
+            <li>El <b>Q</b> es el ancho: Q bajo = campana ancha y suave; Q alto = estrecha y precisa.</li>
+          </ul>
+          <p class="guide-note">En la app, arrastra un punto para moverlo; doble clic lo regresa a 0 dB.</p>
+        </article>
       </div>
     </section>
 

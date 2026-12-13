@@ -49,6 +49,16 @@ struct FilterSpec: Equatable {
 /// Bandas ISO del ecualizador gráfico (siempre 10).
 let graphicFrequencies: [Double] = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 
+/// Modo del ecualizador: 10 bandas fijas (con presets) o avanzado (bandas libres).
+enum EQMode: String, Codable, CaseIterable, Identifiable {
+    case graphic, advanced
+    var id: String { rawValue }
+    var label: String { self == .graphic ? "10 bandas" : "Avanzado" }
+}
+
+/// Máximo de bandas del modo avanzado (el kernel admite 24 filtros: 20 + 3 de tono).
+let advancedMaxBands = 20
+
 /// Todo lo que define el sonido (lo que se guarda en A/B y presets).
 struct EQSettings: Codable, Equatable {
     var graphicGains: [Double] = Presets.warmGains
@@ -59,6 +69,28 @@ struct EQSettings: Codable, Equatable {
     var preamp: Double = -3
     var range: Double = 15
     var presetID: String = "warm"
+    /// Modo activo. Cada modo conserva su propia curva.
+    var mode: EQMode = .graphic
+    /// Bandas del modo avanzado (vacío hasta que se usa por primera vez).
+    var advancedBands: [Band] = []
+
+    init() {}
+
+    // Ajustes guardados por versiones anteriores no traen `mode` ni `advancedBands`.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = EQSettings()
+        graphicGains = try c.decodeIfPresent([Double].self, forKey: .graphicGains) ?? d.graphicGains
+        graphicQ = try c.decodeIfPresent(Double.self, forKey: .graphicQ) ?? d.graphicQ
+        bass = try c.decodeIfPresent(Double.self, forKey: .bass) ?? 0
+        mid = try c.decodeIfPresent(Double.self, forKey: .mid) ?? 0
+        treble = try c.decodeIfPresent(Double.self, forKey: .treble) ?? 0
+        preamp = try c.decodeIfPresent(Double.self, forKey: .preamp) ?? d.preamp
+        range = try c.decodeIfPresent(Double.self, forKey: .range) ?? d.range
+        presetID = try c.decodeIfPresent(String.self, forKey: .presetID) ?? d.presetID
+        mode = try c.decodeIfPresent(EQMode.self, forKey: .mode) ?? .graphic
+        advancedBands = Array((try c.decodeIfPresent([Band].self, forKey: .advancedBands) ?? []).prefix(advancedMaxBands))
+    }
 }
 
 enum PresetGroup: String, CaseIterable {

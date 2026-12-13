@@ -337,10 +337,24 @@ private struct Toolbar: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { range; Spacer(minLength: 16); analyzer }
-            VStack(alignment: .leading, spacing: 8) { range; analyzer }
+            HStack(spacing: 16) { mode; range; Spacer(minLength: 16); analyzer }
+            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 16) { mode; range }; analyzer }
+            VStack(alignment: .leading, spacing: 8) { mode; range; analyzer }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var mode: some View {
+        HStack(spacing: 4) {
+            SectionLabel("Modo").padding(.trailing, 4)
+            ForEach(EQMode.allCases) { m in
+                Button(m.label) { model.setMode(m) }
+                    .buttonStyle(ChipStyle(selected: model.settings.mode == m))
+                    .help(m == .graphic
+                          ? "10 bandas fijas con presets por género"
+                          : "Bandas libres (hasta \(advancedMaxBands)): elige tipo de filtro, frecuencia, ganancia y Q de cada una")
+            }
+        }
     }
 
     private var range: some View {
@@ -365,6 +379,8 @@ private struct Toolbar: View {
 }
 
 private struct Legend: View {
+    @Environment(EQModel.self) private var model
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 18) { keys; Spacer(minLength: 18); hint }
@@ -375,7 +391,9 @@ private struct Legend: View {
     }
 
     private var hint: some View {
-        Text("10 bandas ISO · Arrastra un punto hacia arriba o abajo · Doble clic en un punto: 0 dB")
+        Text(model.isAdvanced
+             ? "Avanzado · \(model.settings.advancedBands.count)/\(advancedMaxBands) bandas · Arrastra un punto en cualquier dirección · Doble clic en un espacio vacío: nueva banda"
+             : "10 bandas ISO · Arrastra un punto hacia arriba o abajo · Doble clic en un punto: 0 dB")
             .fixedSize(horizontal: false, vertical: true)
     }
 

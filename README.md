@@ -15,6 +15,7 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 ## Funciones
 
 - **Ecualizador gráfico de 10 bandas** ISO (31 Hz, 63 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz y 16 kHz) con **factor Q** global (0.1 – 18) y rango de ±6 a ±18 dB.
+- **Modo avanzado** (botón *Avanzado* sobre la gráfica): hasta **20 bandas libres**, cada una con su tipo de filtro (campana, shelf de graves o agudos, corte de graves o agudos, notch), frecuencia, ganancia, Q propio y opción de apagarla sin borrarla. Arrastra los puntos en cualquier dirección; doble clic en un espacio vacío agrega una banda. La primera vez empieza con tu curva de 10 bandas (suena igual) y cada modo conserva su propia curva; elegir un preset vuelve a 10 bandas.
 - **Dos formas de editar**: arrastrando los puntos de la curva hacia arriba o abajo, o con los faders verticales. Doble clic en un punto lo regresa a 0 dB.
 - **Graves, medios y agudos**: tres perillas de ±12 dB que se suman a la curva.
 - **Cuatro controles independientes**, cada uno con su propio interruptor:

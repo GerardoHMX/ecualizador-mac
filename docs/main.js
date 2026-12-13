@@ -244,6 +244,120 @@
   // ---------------------------------------------------------------------------
   // Demo 2: entornos acústicos (ondas que rebotan y se apagan según la sala)
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Cómo leer la gráfica: ejes, zonas y bandas (SVG interactivo)
+  // ---------------------------------------------------------------------------
+  (function graphGuide() {
+    const svg = $('#guideSvg'), plot = $('#guidePlot'), readout = $('#guideReadout');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const mk = (tag, attrs, parent, text) => {
+      const n = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+      if (text != null) n.textContent = text;
+      (parent || svg).appendChild(n);
+      return n;
+    };
+    const X0 = 78, X1 = 870, Y0 = 28, Y1 = 292, RANGE = 12;
+    const W = X1 - X0, H = Y1 - Y0;
+    const x = f => X0 + W * Math.log10(f / 20) / 3;
+    const y = db => Y0 + H * (1 - (clamp(db, -RANGE, RANGE) + RANGE) / (2 * RANGE));
+    const fOfX = px => 20 * Math.pow(1000, clamp((px - X0) / W, 0, 1));
+    const gains = presetById.rock[2];
+    const fmtF = f => f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`;
+    const ZONES = [
+      [20, 60, 'Sub-graves', '#4FA8FF'], [60, 250, 'Graves', '#6FD99A'], [250, 2000, 'Medios', '#F5C542'],
+      [2000, 6000, 'Presencia', '#FF8A4C'], [6000, 20000, 'Brillo', '#D77BFF'],
+    ];
+    const zoneOf = f => ZONES.find(z => f >= z[0] && f < z[1]) || ZONES[ZONES.length - 1];
+
+    // Zonas de frecuencia
+    const gz = mk('g', { class: 'g-zone' });
+    ZONES.forEach(([a, b, label, c], i) => {
+      mk('rect', { x: x(a), y: Y0, width: x(b) - x(a), height: H, fill: c, 'fill-opacity': i % 2 ? 0.07 : 0.11 }, gz);
+      mk('text', { x: (x(a) + x(b)) / 2, y: Y0 + 18, 'text-anchor': 'middle', 'font-size': 13, fill: c }, gz, label);
+    });
+
+    // Áreas de refuerzo / atenuación (eje vertical)
+    const ga = mk('g', { class: 'g-yarea' });
+    mk('rect', { x: X0, y: Y0, width: W, height: y(0) - Y0, fill: '#6FD99A', 'fill-opacity': 0.08 }, ga);
+    mk('rect', { x: X0, y: y(0), width: W, height: Y1 - y(0), fill: '#FF5F57', 'fill-opacity': 0.07 }, ga);
+    mk('text', { x: X1 - 10, y: Y0 + 40, 'text-anchor': 'end', 'font-size': 14, fill: '#6FD99A', 'font-weight': 600 }, ga, '↑ Refuerza');
+    mk('text', { x: X1 - 10, y: Y1 - 14, 'text-anchor': 'end', 'font-size': 14, fill: '#FF5F57', 'font-weight': 600 }, ga, '↓ Atenúa');
+    mk('text', { x: X0 + 10, y: y(0) - 8, 'font-size': 12, fill: '#E7EAF0' }, ga, '0 dB = sonido original');
+
+    // Rejilla y ejes
+    const grid = mk('g', { stroke: '#1F242C', 'stroke-width': 1 });
+    [50, 100, 200, 500, 1000, 2000, 5000, 10000].forEach(f => mk('line', { x1: x(f), x2: x(f), y1: Y0, y2: Y1 }, grid));
+    for (let d = -RANGE; d <= RANGE; d += 6) mk('line', { x1: X0, x2: X1, y1: y(d), y2: y(d), stroke: d === 0 ? '#3A414D' : '#1F242C' }, grid);
+    mk('rect', { x: X0, y: Y0, width: W, height: H, fill: 'none', stroke: '#2A303A' });
+    const gx = mk('g', { class: 'g-xaxis' });
+    [[20, '20'], [50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k'], [20000, '20k']]
+      .forEach(([f, t], i, arr) => mk('text', { x: x(f), y: Y1 + 22, 'font-size': 12, 'text-anchor': i === 0 ? 'start' : (i === arr.length - 1 ? 'end' : 'middle') }, gx, t));
+    mk('text', { class: 'g-xtitle', x: (X0 + X1) / 2, y: Y1 + 52, 'text-anchor': 'middle', 'font-size': 14 }, gx, 'Frecuencia (Hz)  ·  grave ← → agudo');
+    const gy = mk('g', { class: 'g-yaxis' });
+    for (let d = -RANGE; d <= RANGE; d += 6) mk('text', { x: X0 - 10, y: y(d) + 4, 'text-anchor': 'end', 'font-size': 12 }, gy, d > 0 ? `+${d}` : `${d}`);
+    mk('text', { class: 'g-ytitle', x: 22, y: (Y0 + Y1) / 2, 'text-anchor': 'middle', 'font-size': 14, transform: `rotate(-90 22 ${(Y0 + Y1) / 2})` }, gy, 'Ganancia (dB)');
+
+    // Campana de una banda y su ancho (Q), para la parte «Bandas»
+    const gb = mk('g', { class: 'g-bell' });
+    const bi = 1, bf = FREQS[bi], bg = gains[bi];
+    const bk = peakCoefs(bf, bg);
+    let d = `M ${x(20)} ${y(0)}`;
+    for (let i = 0; i <= 160; i++) { const f = 20 * Math.pow(1000, i / 160); d += ` L ${x(f)} ${y(magDB(bk, f))}`; }
+    mk('path', { d: d + ` L ${x(20000)} ${y(0)} Z`, fill: BAND_COLORS[bi], 'fill-opacity': 0.18, stroke: BAND_COLORS[bi], 'stroke-dasharray': '4 4' }, gb);
+    const bw = 2 / Math.LN2 * Math.asinh(1 / (2 * Q));
+    const fl = bf * Math.pow(2, -bw / 2), fh = bf * Math.pow(2, bw / 2), yb = y(bg / 2);
+    mk('path', { d: `M ${x(fl)} ${yb - 6} V ${yb} H ${x(fh)} V ${yb - 6}`, fill: 'none', stroke: '#E7EAF0', 'stroke-width': 1.5 }, gb);
+    mk('text', { x: (x(fl) + x(fh)) / 2, y: yb + 20, 'text-anchor': 'middle', 'font-size': 13, fill: '#E7EAF0' }, gb, `Ancho (Q ${Q})`);
+    mk('text', { x: x(bf), y: y(bg) - 26, 'text-anchor': 'middle', 'font-size': 13, fill: '#E7EAF0' }, gb, `Banda ${bi + 1} · ${fmtF(bf)} · +${bg} dB`);
+
+    // Curva total y bandas
+    const pts = curve(gains, 260);
+    const line = pts.map(([f, db], i) => `${i ? 'L' : 'M'} ${x(f).toFixed(1)} ${y(db).toFixed(1)}`).join(' ');
+    mk('path', { d: `${line} L ${x(20000)} ${y(0)} L ${x(20)} ${y(0)} Z`, fill: '#FFB547', 'fill-opacity': 0.10 });
+    mk('path', { d: line, fill: 'none', stroke: '#FFB547', 'stroke-width': 3, 'stroke-linejoin': 'round' });
+    const gn = mk('g', {});
+    FREQS.forEach((f, i) => {
+      const n = mk('g', { class: 'g-node' }, gn);
+      mk('circle', { cx: x(f), cy: y(gains[i]), r: 11, fill: BAND_COLORS[i], stroke: '#090B0E', 'stroke-width': 2 }, n);
+      mk('text', { x: x(f), y: y(gains[i]) + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#0B0D10', style: 'font-family: var(--font)' }, n, i + 1);
+    });
+
+    // Lectura bajo el cursor
+    const cursor = mk('g', { opacity: 0, 'pointer-events': 'none' });
+    const cl = mk('line', { y1: Y0, y2: Y1, stroke: '#E7EAF0', 'stroke-opacity': 0.5, 'stroke-dasharray': '3 3' }, cursor);
+    const cd = mk('circle', { r: 5, fill: '#FFB547', stroke: '#E7EAF0', 'stroke-width': 2 }, cursor);
+    const idle = 'Pasa el cursor por la gráfica';
+    const read = e => {
+      const r = svg.getBoundingClientRect();
+      const px = (e.clientX - r.left) * 900 / r.width;  // viewBox de 900 de ancho
+      if (px < X0 || px > X1) return;
+      const f = fOfX(px), g = gainAt(gains, f), z = zoneOf(f);
+      cl.setAttribute('x1', px); cl.setAttribute('x2', px);
+      cd.setAttribute('cx', px); cd.setAttribute('cy', y(g));
+      cursor.setAttribute('opacity', 1);
+      const verb = Math.abs(g) < 0.3 ? 'sin cambio' : (g > 0 ? 'se refuerza' : 'se atenúa');
+      readout.innerHTML = `<b>${fmtF(f)}</b> · ${z[2].toLowerCase()} · <b>${g >= 0 ? '+' : ''}${g.toFixed(1)} dB</b> (${verb})`;
+    };
+    svg.addEventListener('pointermove', read);
+    svg.addEventListener('pointerdown', read);
+    svg.addEventListener('pointerleave', () => { cursor.setAttribute('opacity', 0); readout.textContent = idle; });
+
+    // Partes: botones y tarjetas
+    const setPart = part => {
+      plot.dataset.part = part;
+      $$('.guide-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.part === part)));
+      $$('.guide-card').forEach(c => c.classList.toggle('active', c.dataset.part === part));
+    };
+    $$('.guide-tab').forEach(b => b.addEventListener('click', () => setPart(b.dataset.part)));
+    $$('.guide-card').forEach(c => {
+      c.addEventListener('click', () => setPart(c.dataset.part));
+      c.addEventListener('mouseenter', () => setPart(c.dataset.part));
+    });
+    setPart('x');
+  })();
+
   (function roomDemo() {
     const cv = $('#roomCanvas'), chipsBox = $('#envChips'); if (!cv) return;
     const ctx = setupCanvas(cv);
