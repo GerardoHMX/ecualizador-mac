@@ -4,6 +4,7 @@ import SwiftUI
 struct GraphView: View {
     @Environment(EQModel.self) private var model
     @Environment(MeterModel.self) private var meters
+    @Environment(\.surfaceOpacity) private var surfaceOpacity
     @State private var dragIndex: Int?
 
     private struct Geo {
@@ -39,7 +40,7 @@ struct GraphView: View {
                     drawSpectrum(ctx, geo, post,
                                  fill: nil, gradient: Gradient(colors: [Theme.blue.opacity(0.42), Theme.blue.opacity(0.03)]),
                                  stroke: Theme.blue)
-                    if showHold { drawLine(ctx, geo, hold, color: Color(hex: 0x9DD0FF, alpha: 0.7), dash: [2, 3]) }
+                    if showHold { drawLine(ctx, geo, hold, color: Theme.holdLine.opacity(0.7), dash: [2, 3]) }
                 }
                 drawCurves(ctx, geo, curve: curve, selCurve: selCurve, selColor: Theme.band(sel), bypass: bypass)
                 drawNodes(ctx, geo, bands: bands, sel: sel)
@@ -59,7 +60,7 @@ struct GraphView: View {
                 }
             )
         }
-        .background(Theme.graphBG, in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.graphBG.opacity(surfaceOpacity), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .help("Arrastra un punto hacia arriba o abajo para cambiar su ganancia · Doble clic en un punto: 0 dB")
@@ -119,9 +120,9 @@ struct GraphView: View {
                      at: CGPoint(x: p.minX - 6, y: y), anchor: .trailing)
             d += step
         }
-        ctx.stroke(minor, with: .color(Color(hex: 0x171B21)), lineWidth: 1)
-        ctx.stroke(major, with: .color(Color(hex: 0x262C35)), lineWidth: 1)
-        ctx.stroke(zero, with: .color(Color(hex: 0x3A414D)), lineWidth: 1)
+        ctx.stroke(minor, with: .color(Theme.gridMinor), lineWidth: 1)
+        ctx.stroke(major, with: .color(Theme.gridMajor), lineWidth: 1)
+        ctx.stroke(zero, with: .color(Theme.gridZero), lineWidth: 1)
 
         let labels: [(Double, String)] = [(20, "20"), (50, "50"), (100, "100"), (200, "200"), (500, "500"),
                                           (1000, "1k"), (2000, "2k"), (5000, "5k"), (10000, "10k"), (20000, "20k")]
@@ -197,8 +198,8 @@ struct GraphView: View {
             var node = ctx
             node.opacity = b.enabled ? 1 : 0.35
             node.fill(Circle().path(in: rect), with: .color(Theme.band(i)))
-            node.stroke(Circle().path(in: rect), with: .color(i == sel ? .white : Color(hex: 0x0B0D10)), lineWidth: i == sel ? 3 : 2)
-            node.draw(Text("\(i + 1)").font(.system(size: 10, weight: .bold)).foregroundColor(Color(hex: 0x0B0D10)), at: c)
+            node.stroke(Circle().path(in: rect), with: .color(i == sel ? Theme.text : Theme.graphBG), lineWidth: i == sel ? 3 : 2)
+            node.draw(Text("\(i + 1)").font(.system(size: 10, weight: .bold)).foregroundColor(Theme.onColor), at: c)
         }
     }
 
@@ -211,7 +212,7 @@ struct GraphView: View {
         let x = clamp(nx - w / 2, geo.plot.minX + 4, geo.plot.maxX - w - 4)
         let y = ny - 44 < geo.plot.minY ? ny + 20 : ny - 44
         let rect = CGRect(x: x, y: y, width: w, height: h)
-        ctx.fill(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(Color(hex: 0x1A1F27)))
+        ctx.fill(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(Theme.selectedBG))
         ctx.stroke(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(color), lineWidth: 1)
         ctx.draw(Text(text).font(.system(size: 11, design: .monospaced)).foregroundColor(Theme.text),
                  at: CGPoint(x: rect.midX, y: rect.midY))

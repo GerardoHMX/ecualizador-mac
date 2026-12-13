@@ -30,7 +30,8 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 - **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
 - **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
 - **Volumen por app**: cada app que suena tiene su propio volumen (0–100 %) y botón de silencio en *Fuentes interceptadas*, como el mezclador de Windows. Se recuerda por app; *Todas las apps al 100 %* lo quita.
-- **Por app o todo el sistema**, salida a cualquier dispositivo, presets, comparación **A/B** e ícono en la barra de menús.
+- **Por app o todo el sistema**, salida a cualquier dispositivo, presets e ícono en la barra de menús.
+- **Comparación A/B**: dos memorias del ecualizador (curva, tono, preamp, Q y rango) para comparar dos versiones de tu sonido mientras suena la música. B empieza como copia de A; alterna con los botones **A** y **B**, desde la barra de menús o con ⌃⌥⌘C.
 - **Ajustes por salida**: cada dispositivo (bocinas, audífonos, AirPods…) recuerda su propio sonido y se aplica solo al cambiar de salida.
 - **Atajos de teclado globales** (funcionan aunque la ventana esté cerrada, con un aviso en pantalla):
 
@@ -38,6 +39,7 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
   |---|---|
   | ⌃⌥⌘ E | Encender / apagar |
   | ⌃⌥⌘ B | Bypass (comparar con el original) |
+  | ⌃⌥⌘ C | Comparar: alternar ajuste A / B |
   | ⌃⌥⌘ → / ← | Siguiente / anterior preset |
   | ⌃⌥⌘ A | Automático según la música |
   | ⌃⌥⌘ ↑ / ↓ | Subir / bajar volumen (pasos de 5 %, hasta 200 %) |
@@ -45,7 +47,9 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
   | ⌃⌥⌘ O | Mostrar la ventana |
 
 - **Abrir al iniciar sesión**, opcionalmente sólo en la barra de menús.
+- **Quitar del Dock al cerrar** (activado por defecto): al cerrar la ventana la app sigue funcionando y sale del Dock; se abre desde el ícono de la barra de menús o con ⌃⌥⌘O y vuelve al Dock mientras la ventana está abierta.
 - **Aviso de versiones nuevas**: revisa GitHub una vez al día (sólo el número de versión) y, si hay una nueva, muestra un botón **Versión X** en la barra superior con las novedades. **Instalar y reiniciar** la descarga, reemplaza la app y la vuelve a abrir con tus ajustes. También en *Ecualizador › Buscar actualizaciones…*.
+- **Apariencia**: tema **oscuro**, **claro** o **automático** (como macOS) y **ventana translúcida** con opacidad ajustable (80 % por defecto). En el botón ⋯ › *Apariencia…* o en la barra de menús › *Apariencia*.
 - **Secciones colapsables**: oculta los controles que no usas (botón ⌄ de cada sección, o ⋯ › Colapsar todas). Colapsar no apaga nada: la sección muestra «En uso · …» con su ajuste actual y un borde de color mientras sigue activa.
 
 <p align="center">

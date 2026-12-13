@@ -61,7 +61,7 @@ struct LevelPanel: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .padding(.horizontal, 10).padding(.vertical, 8)
-                        .background(on ? Color(hex: 0x2A2112) : Theme.field, in: RoundedRectangle(cornerRadius: 8))
+                        .background(on ? Theme.accentSoft : Theme.field, in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Theme.accent : Theme.chipBorder))
                         .contentShape(Rectangle())
                     }

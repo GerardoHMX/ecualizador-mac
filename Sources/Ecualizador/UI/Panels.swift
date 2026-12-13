@@ -42,8 +42,8 @@ struct SourcesPanel: View {
             HStack(spacing: 10) {
                 Image(systemName: "speaker.wave.3.fill")
                     .frame(width: 30, height: 30)
-                    .background(Color(hex: 0xC9D0DB), in: RoundedRectangle(cornerRadius: 8))
-                    .foregroundStyle(Color(hex: 0x0B0D10))
+                    .background(Theme.textSoft, in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(Theme.panel)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Todo el sistema").font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Text(model.systemWide ? "Ecualizando todas las apps" : "Sólo las apps elegidas")
@@ -217,6 +217,7 @@ private struct DotLabel: LabelStyle {
 
 struct BandStrip: View {
     @Environment(EQModel.self) private var model
+    @Environment(\.surfaceOpacity) private var surfaceOpacity
     @AppStorage(SectionKey.bandas.storageKey) private var collapsed = false
 
     var body: some View {
@@ -227,7 +228,7 @@ struct BandStrip: View {
                 .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, collapsed ? 10 : 0)
             if !collapsed { strip }
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.panel.opacity(surfaceOpacity), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(collapsed && active ? Theme.accent.opacity(0.55) : Theme.border))
     }
 
@@ -243,7 +244,7 @@ struct BandStrip: View {
                             Text("\(i + 1)").font(.system(size: 12, weight: .bold))
                                 .frame(width: 26, height: 26)
                                 .background(Theme.band(i), in: Circle())
-                                .foregroundStyle(Color(hex: 0x0B0D10))
+                                .foregroundStyle(Theme.onColor)
                         }
                         .buttonStyle(.plain)
                         .help("Seleccionar banda")
@@ -252,12 +253,12 @@ struct BandStrip: View {
                                range: -r...r, color: Theme.band(i), enabled: b.type.hasGain)
                             .frame(height: 130)
                             .help("Ganancia de la banda · doble clic = 0 dB")
-                        Text(formatFrequency(b.freq)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(hex: 0xC9D0DB))
+                        Text(formatFrequency(b.freq)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.textSoft)
                     }
                     .frame(width: 66)
                     .padding(.vertical, 10)
-                    .background(i == sel ? Color(hex: 0x1A1F27) : Theme.field, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == sel ? Theme.band(i) : Color(hex: 0x232831)))
+                    .background(i == sel ? Theme.selectedBG : Theme.field, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == sel ? Theme.band(i) : Theme.border))
                     .opacity(b.enabled ? 1 : 0.5)
                     .onTapGesture { model.selected = i }
                 }

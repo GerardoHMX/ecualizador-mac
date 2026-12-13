@@ -52,7 +52,6 @@ struct UpdateSheet: View {
         .frame(width: 520)
         .background(Theme.panel)
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder

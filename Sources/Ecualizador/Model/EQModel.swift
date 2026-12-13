@@ -4,6 +4,19 @@ import CEQSupport
 
 enum ABSlot: String, Codable { case a, b }
 
+/// Tema de la interfaz.
+enum AppTheme: String, Codable, CaseIterable, Identifiable {
+    case dark, light, system
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .dark: "Oscuro"
+        case .light: "Claro"
+        case .system: "Automático (como macOS)"
+        }
+    }
+}
+
 /// Sonido que recuerda cada dispositivo de salida cuando «Ajustes por salida» está activo.
 struct DeviceProfile: Codable, Equatable {
     var name: String
@@ -82,6 +95,18 @@ final class EQModel {
     var hotkeysEnabled = true { didSet { if hotkeysEnabled != oldValue { onHotkeysChange?(); save() } } }
     /// Al abrir la app, quedarse sólo en la barra de menús (útil con «Abrir al iniciar sesión»).
     var startHidden = false { didSet { save() } }
+    /// Al cerrar la ventana, quitar el ícono del Dock: la app sigue funcionando en la barra de menús.
+    var hideDockWhenClosed = true { didSet { if hideDockWhenClosed != oldValue { onDockPolicyChange?(); save() } } }
+
+    // Apariencia
+    var theme: AppTheme = .dark { didSet { if theme != oldValue { onAppearanceChange?(); save() } } }
+    /// Ventana translúcida: como la Terminal, el fondo deja ver lo que hay detrás; el texto queda opaco.
+    var translucent = false { didSet { if translucent != oldValue { onAppearanceChange?(); save() } } }
+    /// Opacidad del fondo de la ventana translúcida (0.3–0.95).
+    var windowOpacity: Double = 0.8 { didSet { if windowOpacity != oldValue { save() } } }
+    /// Paneles, barra superior y gráfica: con la ventana translúcida son sólo un tinte sobre el fondo
+    /// (las capas transparentes se acumulan: fondo 80 % + panel 90 % ≈ 98 % opaco, que ya no se nota).
+    var surfaceOpacity: Double { translucent ? 0.35 : 1 }
 
     // Enlaces con el motor
     @ObservationIgnored var onSoundChange: (() -> Void)?
@@ -90,6 +115,8 @@ final class EQModel {
     @ObservationIgnored var onResetIntegrated: (() -> Void)?
     @ObservationIgnored var onAutoGenreChange: (() -> Void)?
     @ObservationIgnored var onHotkeysChange: (() -> Void)?
+    @ObservationIgnored var onDockPolicyChange: (() -> Void)?
+    @ObservationIgnored var onAppearanceChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var loading = false
 
@@ -361,6 +388,9 @@ final class EQModel {
         if m > 0.05 { settings.preamp = -((m * 10).rounded() / 10) }
     }
 
+    /// Alterna entre los ajustes A y B (atajo ⌃⌥⌘C).
+    func toggleAB() { switchAB(to: ab == .a ? .b : .a) }
+
     func switchAB(to slot: ABSlot) {
         guard slot != ab else { return }
         if ab == .a { slotA = settings } else { slotB = settings }
@@ -413,6 +443,10 @@ final class EQModel {
         var deviceProfiles: [String: DeviceProfile]?
         var hotkeysEnabled: Bool?
         var startHidden: Bool?
+        var hideDockWhenClosed: Bool?
+        var theme: AppTheme?
+        var translucent: Bool?
+        var windowOpacity: Double?
     }
 
     private static let key = "ecualizador.estado.v1"
@@ -436,7 +470,9 @@ final class EQModel {
                           volume: volume, muted: muted, balance: balance,
                           appVolumes: appVolumes, appMuted: Array(appMuted), schema: 2, autoGenre: autoGenre,
                           perDeviceProfiles: perDeviceProfiles, activeDeviceUID: activeDeviceUID, activeDeviceName: activeDeviceName,
-                          deviceProfiles: deviceProfiles, hotkeysEnabled: hotkeysEnabled, startHidden: startHidden)
+                          deviceProfiles: deviceProfiles, hotkeysEnabled: hotkeysEnabled, startHidden: startHidden,
+                          hideDockWhenClosed: hideDockWhenClosed, theme: theme, translucent: translucent,
+                          windowOpacity: windowOpacity)
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 
@@ -469,6 +505,10 @@ final class EQModel {
         deviceProfiles = p.deviceProfiles ?? [:]
         hotkeysEnabled = p.hotkeysEnabled ?? true
         startHidden = p.startHidden ?? false
+        hideDockWhenClosed = p.hideDockWhenClosed ?? true
+        theme = p.theme ?? .dark
+        translucent = p.translucent ?? false
+        windowOpacity = p.windowOpacity ?? 0.8
         loading = false
     }
 

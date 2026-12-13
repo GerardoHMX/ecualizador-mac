@@ -1,6 +1,18 @@
+import AppKit
 import SwiftUI
 
 extension Color {
+    /// Color que cambia con la apariencia (tema claro u oscuro).
+    static func dynamic(dark: UInt32, light: UInt32) -> Color {
+        func ns(_ hex: UInt32) -> NSColor {
+            NSColor(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
+                    blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+        }
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? ns(dark) : ns(light)
+        })
+    }
+
     init(hex: UInt32, alpha: Double = 1) {
         self.init(.sRGB,
                   red: Double((hex >> 16) & 0xff) / 255,
@@ -11,37 +23,65 @@ extension Color {
 }
 
 enum Theme {
-    static let window = Color(hex: 0x0C0E12)
-    static let panel = Color(hex: 0x12151A)
-    static let border = Color(hex: 0x1F242C)
-    static let field = Color(hex: 0x0F1216)
-    static let chip = Color(hex: 0x1A1E25)
-    static let chipBorder = Color(hex: 0x2A303A)
-    static let graphBG = Color(hex: 0x090B0E)
-    static let text = Color(hex: 0xE7EAF0)
-    static let muted = Color(hex: 0x9AA3B2)
-    static let dim = Color(hex: 0x8E97A6)
-    static let accent = Color(hex: 0xFFB547)
-    static let blue = Color(hex: 0x4FA8FF)
-    static let green = Color(hex: 0x6FD99A)
-    static let red = Color(hex: 0xFF5F57)
-    static let track = Color(hex: 0x252B34)
+    // Superficies y texto: (oscuro, claro). El claro es gris suave, no blanco, para no deslumbrar.
+    static let window = Color.dynamic(dark: 0x0C0E12, light: 0xD9DCE1)
+    static let header = Color.dynamic(dark: 0x101318, light: 0xE0E3E7)
+    static let panel = Color.dynamic(dark: 0x12151A, light: 0xE5E7EB)
+    static let border = Color.dynamic(dark: 0x1F242C, light: 0xC9CED6)
+    static let field = Color.dynamic(dark: 0x0F1216, light: 0xDDE0E5)
+    static let chip = Color.dynamic(dark: 0x1A1E25, light: 0xD5D9DF)
+    static let chipBorder = Color.dynamic(dark: 0x2A303A, light: 0xC2C7CF)
+    static let graphBG = Color.dynamic(dark: 0x090B0E, light: 0xE2E5E9)
+    static let text = Color.dynamic(dark: 0xE7EAF0, light: 0x1A1E25)
+    static let textSoft = Color.dynamic(dark: 0xC9D0DB, light: 0x39414E)
+    static let muted = Color.dynamic(dark: 0x9AA3B2, light: 0x586272)
+    static let dim = Color.dynamic(dark: 0x8E97A6, light: 0x6A7383)
+    static let track = Color.dynamic(dark: 0x252B34, light: 0xC4C9D1)
+    static let well = Color.dynamic(dark: 0x1C2128, light: 0xCFD3D9)
+    static let selectedBG = Color.dynamic(dark: 0x1A1F27, light: 0xD6DCE5)
+    static let accentSoft = Color.dynamic(dark: 0x2A2112, light: 0xF0E0C2)
+    // Gráfica
+    static let gridMinor = Color.dynamic(dark: 0x171B21, light: 0xD7DADF)
+    static let gridMajor = Color.dynamic(dark: 0x262C35, light: 0xC8CDD4)
+    static let gridZero = Color.dynamic(dark: 0x3A414D, light: 0xA2AAB6)
+    static let holdLine = Color.dynamic(dark: 0x9DD0FF, light: 0x3B7FD4)
+    // Colores de acento (más oscuros en claro para que el texto se lea)
+    static let accent = Color.dynamic(dark: 0xFFB547, light: 0xC27400)
+    static let blue = Color.dynamic(dark: 0x4FA8FF, light: 0x1C68C2)
+    static let green = Color.dynamic(dark: 0x6FD99A, light: 0x12803F)
+    static let red = Color.dynamic(dark: 0xFF5F57, light: 0xC9352C)
+    static let purple = Color.dynamic(dark: 0xD77BFF, light: 0xA046D2)
+    /// Texto sobre colores vivos (chips seleccionados, números de banda): siempre oscuro.
+    static let onColor = Color(hex: 0x0B0D10)
 
-    static let bands: [Color] = [0xFF8A4C, 0xF5C542, 0x9BE15D, 0x3DD6B5, 0x4FB3FF, 0x8C8CFF, 0xD77BFF, 0xFF6FA8, 0xFFB86B, 0x6EE7F0]
-        .map { Color(hex: $0) }
+    /// Colores de las 10 bandas: (oscuro, claro). En claro son más oscuros para leerse como texto sobre gris.
+    static let bands: [Color] = [
+        (0xFF8A4C, 0xD9622B), (0xF5C542, 0xB98A0C), (0x9BE15D, 0x5B9E26), (0x3DD6B5, 0x1C9C80), (0x4FB3FF, 0x2A82CC),
+        (0x8C8CFF, 0x6262D8), (0xD77BFF, 0xA046D2), (0xFF6FA8, 0xD2427A), (0xFFB86B, 0xC98128), (0x6EE7F0, 0x1E9FAA),
+    ].map { Color.dynamic(dark: $0.0, light: $0.1) }
     static func band(_ i: Int) -> Color { bands[i % bands.count] }
 
     static let mono = Font.system(size: 12, design: .monospaced)
+}
+
+/// Opacidad de las superficies (paneles, barra superior) con la ventana translúcida; 1 = sólida.
+private struct SurfaceOpacityKey: EnvironmentKey { static let defaultValue: Double = 1 }
+extension EnvironmentValues {
+    var surfaceOpacity: Double {
+        get { self[SurfaceOpacityKey.self] }
+        set { self[SurfaceOpacityKey.self] = newValue }
+    }
 }
 
 struct PanelModifier: ViewModifier {
     var padding: CGFloat = 16
     /// Borde de color: marca una sección colapsada que sigue en uso.
     var highlight: Color?
+    @Environment(\.surfaceOpacity) private var opacity
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.panel.opacity(opacity), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(highlight.map { $0.opacity(0.55) } ?? Theme.border))
     }
 }
@@ -163,7 +203,7 @@ struct ChipStyle: ButtonStyle {
             .fixedSize()
             .padding(.horizontal, compact ? 8 : 12)
             .frame(minHeight: compact ? 26 : 30)
-            .foregroundStyle(selected ? Color(hex: 0x16120A) : Color(hex: 0xC9D0DB))
+            .foregroundStyle(selected ? Theme.onColor : Theme.textSoft)
             .background(selected ? Theme.accent : Theme.chip, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Theme.accent : Theme.chipBorder))
             .opacity(configuration.isPressed ? 0.75 : 1)

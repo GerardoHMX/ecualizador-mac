@@ -16,12 +16,21 @@ struct ContentView: View {
                 }
             }
         }
-        .background(Theme.window)
+        .background(background)
+        .environment(\.surfaceOpacity, model.surfaceOpacity)
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
         .frame(minWidth: 760, minHeight: 600)
-        .onAppear { AppState.shared.openMain = { [openWindow] in openWindow(id: "main") } }
+        .onAppear {
+            AppState.shared.openMain = { [openWindow] in openWindow(id: "main") }
+            NSApp.setActivationPolicy(.regular)
+            AppState.shared.applyAppearance()
+        }
         .sheet(isPresented: Binding(get: { updater.showSheet }, set: { updater.showSheet = $0 })) { UpdateSheet() }
+    }
+
+    /// Fondo sólido, o con la opacidad elegida para dejar ver lo que hay detrás.
+    private var background: some View {
+        Theme.window.opacity(model.translucent ? model.windowOpacity : 1).ignoresSafeArea()
     }
 
     /// Distribución según el ancho disponible: 3 columnas, 2 columnas o una sola.
@@ -89,7 +98,9 @@ private struct MainColumn: View {
 private struct HeaderBar: View {
     @Environment(EQModel.self) private var model
     @Environment(AudioController.self) private var controller
+    @Environment(\.surfaceOpacity) private var surfaceOpacity
     @State private var confirmReset = false
+    @State private var showAppearance = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -100,7 +111,7 @@ private struct HeaderBar: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(Color(hex: 0x101318))
+        .background(Theme.header.opacity(surfaceOpacity))
     }
 
     private var title: some View {
@@ -118,8 +129,10 @@ private struct HeaderBar: View {
 
     private var ab: some View {
         HStack(spacing: 4) {
-            Button("A") { model.switchAB(to: .a) }.buttonStyle(ChipStyle(selected: model.ab == .a)).help("Ajuste A (comparar)")
-            Button("B") { model.switchAB(to: .b) }.buttonStyle(ChipStyle(selected: model.ab == .b)).help("Ajuste B (comparar)")
+            Button("A") { model.switchAB(to: .a) }.buttonStyle(ChipStyle(selected: model.ab == .a))
+                .help("Ajuste A. A y B guardan dos versiones del ecualizador para compararlas mientras suena la música. Alterna con \(Hotkeys.modifiersSymbol)C.")
+            Button("B") { model.switchAB(to: .b) }.buttonStyle(ChipStyle(selected: model.ab == .b))
+                .help("Ajuste B. La primera vez empieza como copia de A: cámbialo y compara. Alterna con \(Hotkeys.modifiersSymbol)C.")
         }
     }
 
@@ -157,6 +170,8 @@ private struct HeaderBar: View {
 
     private var more: some View {
         Menu {
+            Button("Apariencia…", systemImage: "paintpalette") { showAppearance = true }
+            Divider()
             Button("Colapsar todas las secciones", systemImage: "rectangle.compress.vertical") { SectionKey.setAll(collapsed: true) }
             Button("Expandir todas las secciones", systemImage: "rectangle.expand.vertical") { SectionKey.setAll(collapsed: false) }
             Divider()
@@ -169,6 +184,7 @@ private struct HeaderBar: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Más opciones")
+        .popover(isPresented: $showAppearance, arrowEdge: .bottom) { AppearancePopover() }
     }
 
     private var subtitle: String {
@@ -201,7 +217,7 @@ private struct VolumeControl: View {
                 HStack(spacing: 4) {
                     Text(model.volumeText)
                         .font(Theme.mono)
-                        .foregroundStyle(model.isBoosted ? Theme.accent : Color(hex: 0xC9D0DB))
+                        .foregroundStyle(model.isBoosted ? Theme.accent : Theme.textSoft)
                     if model.balance != 0 {
                         Image(systemName: model.balance < 0 ? "l.circle.fill" : "r.circle.fill")
                             .font(.system(size: 10)).foregroundStyle(Theme.blue)
@@ -302,7 +318,6 @@ private struct VolumePopover: View {
         .frame(width: 340)
         .background(Theme.panel)
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
     }
 
     private func note(_ icon: String, _ tint: Color, _ text: String) -> some View {
@@ -370,5 +385,55 @@ private struct Legend: View {
             HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Theme.blue).frame(width: 12, height: 12); Text("Espectro post-EQ") }
             HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0x5B6472)).frame(width: 12, height: 12); Text("Espectro pre-EQ") }
         }
+    }
+}
+
+/// Tema claro/oscuro/automático y ventana translúcida con su opacidad.
+private struct AppearancePopover: View {
+    @Environment(EQModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Apariencia").font(.system(size: 15, weight: .semibold))
+
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Tema")
+                Picker("", selection: $model.theme) {
+                    Text("Oscuro").tag(AppTheme.dark)
+                    Text("Claro").tag(AppTheme.light)
+                    Text("Automático").tag(AppTheme.system)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .help("Automático sigue el modo claro u oscuro de macOS")
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Ventana translúcida").font(.system(size: 13, weight: .medium))
+                        Text("Deja ver lo que hay detrás, como la Terminal").font(.system(size: 11)).foregroundStyle(Theme.dim)
+                    }
+                    Spacer(minLength: 8)
+                    SwitchToggle(isOn: $model.translucent)
+                }
+                if model.translucent {
+                    HStack {
+                        SectionLabel("Opacidad")
+                        Spacer()
+                        Text("\(Int((model.windowOpacity * 100).rounded())) %").font(Theme.mono)
+                    }
+                    Slider(value: $model.windowOpacity, in: 0.3...0.95, step: 0.05)
+                        .controlSize(.small)
+                        .tint(Theme.accent)
+                        .help("Menos opacidad = más transparente. El texto y los controles siempre quedan opacos.")
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 300)
+        .background(Theme.panel)
+        .foregroundStyle(Theme.text)
     }
 }

@@ -76,6 +76,10 @@ struct AutomationPanel: View {
                       subtitle: "Al abrirse no muestra la ventana; está en el ícono de la barra de menús",
                       isOn: $model.startHidden,
                       help: "Iniciar sin ventana")
+            OptionRow(icon: "dock.rectangle", title: "Quitar del Dock al cerrar",
+                      subtitle: "Al cerrar la ventana la app sigue funcionando y se abre desde la barra de menús",
+                      isOn: $model.hideDockWhenClosed,
+                      help: "Ocultar el ícono del Dock mientras la ventana esté cerrada")
 
             Divider().overlay(Theme.border)
 

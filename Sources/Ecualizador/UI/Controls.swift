@@ -20,7 +20,7 @@ struct VFader: View {
                     .frame(width: 6, height: abs(yv - y0))
                     .offset(y: min(yv, y0))
                 Rectangle().fill(Theme.dim).frame(width: 14, height: 1).offset(y: y0)
-                RoundedRectangle(cornerRadius: 4).fill(.white)
+                RoundedRectangle(cornerRadius: 4).fill(.white).overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.chipBorder))
                     .frame(width: 24, height: 12)
                     .shadow(radius: 1)
                     .offset(y: yv - 6)
@@ -58,7 +58,7 @@ struct Knob: View {
     var body: some View {
         let a = value / range * 135
         ZStack {
-            Circle().fill(Color(hex: 0x1C2128)).overlay(Circle().stroke(Theme.chipBorder)).frame(width: 40, height: 40)
+            Circle().fill(Theme.well).overlay(Circle().stroke(Theme.chipBorder)).frame(width: 40, height: 40)
             ArcShape(from: -135, to: 135).stroke(Theme.track, style: StrokeStyle(lineWidth: 5, lineCap: .round))
             ArcShape(from: min(0, a), to: max(0, a)).stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
             Rectangle().fill(Theme.text).frame(width: 2.5, height: 14).offset(y: -9).rotationEffect(.degrees(a))
@@ -111,10 +111,10 @@ struct LevelBar: View {
                 let w = g.size.width
                 let frac = CGFloat(clamp((value - floor) / -floor, 0, 1))
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 5).fill(Color(hex: 0x1C2128))
+                    RoundedRectangle(cornerRadius: 5).fill(Theme.well)
                     RoundedRectangle(cornerRadius: 5).fill(color).frame(width: w * frac)
                     if let target {
-                        Rectangle().fill(.white).frame(width: 2)
+                        Rectangle().fill(Theme.text).frame(width: 2)
                             .offset(x: w * CGFloat(clamp((target - floor) / -floor, 0, 1)) - 1)
                     }
                 }

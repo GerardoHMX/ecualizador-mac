@@ -56,7 +56,7 @@ private struct HUDView: View {
             Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
-        .background(Color(hex: 0x12151A).opacity(0.94), in: RoundedRectangle(cornerRadius: 14))
+        .background(Theme.panel.opacity(0.94), in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.chipBorder))
         .padding(10)
         .shadow(color: .black.opacity(0.35), radius: 10, y: 4)

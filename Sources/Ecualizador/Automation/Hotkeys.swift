@@ -27,6 +27,10 @@ final class Hotkeys {
             m.bypass.toggle()
             HUD.show(m.bypass ? "Bypass: sonido original" : "Bypass apagado", icon: "arrow.left.arrow.right")
         },
+        Shortcut(id: 10, keyCode: kVK_ANSI_C, key: "C", label: "Comparar: alternar ajuste A / B") { m in
+            m.toggleAB()
+            HUD.show("Ajuste \(m.ab == .a ? "A" : "B") · \(m.presetName)", icon: "rectangle.split.2x1")
+        },
         Shortcut(id: 3, keyCode: kVK_RightArrow, key: "→", label: "Siguiente preset") { m in
             m.stepPreset(1)
             HUD.show("Preset: \(m.presetName)", icon: "slider.vertical.3")

@@ -17,8 +17,46 @@ final class AppState {
     var mainWindow: NSWindow? { NSApp.windows.first { $0.canBecomeMain && !($0 is NSPanel) } }
 
     func showMainWindow() {
+        // Si estaba sólo en la barra de menús, vuelve al Dock mientras la ventana está abierta.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         if let w = mainWindow { w.makeKeyAndOrderFront(nil) } else { openMain?() }
+    }
+
+    /// Tema de toda la app (ventana, menús, avisos) y ventana translúcida u opaca.
+    func applyAppearance() {
+        switch model.theme {
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .system: NSApp.appearance = nil
+        }
+        if let w = mainWindow {
+            w.isOpaque = !model.translucent
+            w.backgroundColor = model.translucent ? .clear : .windowBackgroundColor
+        }
+    }
+
+    /// Sin ventana visible y con la opción activa, la app sale del Dock y queda en la barra de menús.
+    func updateDockPolicy() {
+        let windowVisible = mainWindow?.isVisible ?? false
+        let hide = model.hideDockWhenClosed && !windowVisible
+        NSApp.setActivationPolicy(hide ? .accessory : .regular)
+    }
+
+    /// Ventana cerrada (botón rojo o ⌘W): pasar a la barra de menús.
+    func mainWindowDidClose() {
+        guard model.hideDockWhenClosed else { return }
+        // Tras cerrarse del todo, para que `isVisible` ya sea falso.
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.updateDockPolicy()
+                let key = "aviso.barraDeMenus.mostrado"
+                if !UserDefaults.standard.bool(forKey: key) {
+                    UserDefaults.standard.set(true, forKey: key)
+                    HUD.show("Ecualizador sigue funcionando en la barra de menús", icon: "menubar.arrow.up.rectangle")
+                }
+            }
+        }
     }
 }
 
@@ -32,9 +70,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.onHotkeysChange = { Hotkeys.shared.setEnabled(AppState.shared.model.hotkeysEnabled) }
             _ = state.controller
             state.updater.start()
+            model.onDockPolicyChange = { AppState.shared.updateDockPolicy() }
+            model.onAppearanceChange = { AppState.shared.applyAppearance() }
+            state.applyAppearance()
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+                guard let w = note.object as? NSWindow, w.canBecomeMain, !(w is NSPanel) else { return }
+                MainActor.assumeIsolated { AppState.shared.mainWindowDidClose() }
+            }
             if model.startHidden {
                 // Sólo en la barra de menús: la ventana se oculta en cuanto SwiftUI la crea.
-                DispatchQueue.main.async { MainActor.assumeIsolated { state.mainWindow?.orderOut(nil) } }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        state.mainWindow?.orderOut(nil)
+                        state.updateDockPolicy()
+                    }
+                }
             } else {
                 NSApp.activate(ignoringOtherApps: true)
             }
@@ -111,6 +161,7 @@ private struct MenuContent: View {
         Toggle("Ecualizador encendido", isOn: $model.engineEnabled)
         Toggle("Bypass", isOn: $model.bypass)
         Toggle("Silenciar", isOn: $model.muted)
+        Button(model.ab == .a ? "Comparar: cambiar al ajuste B" : "Comparar: cambiar al ajuste A") { model.toggleAB() }
         Divider()
         Toggle("Ecualizador", isOn: $model.eqEnabled)
         Toggle("Ecualizador automático", isOn: $model.autoGenre)
@@ -132,11 +183,20 @@ private struct MenuContent: View {
         Toggle("Audio espacial", isOn: $model.spatial.enabled)
         Toggle("Mejoras de audio", isOn: $model.enhance.enabled)
         Divider()
+        Menu("Apariencia") {
+            Picker("Tema", selection: $model.theme) {
+                ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Toggle("Ventana translúcida", isOn: $model.translucent)
+        }
         Menu("Automatización") {
             Toggle("Ajustes por salida de audio", isOn: $model.perDeviceProfiles)
             Toggle("Atajos de teclado (\(Hotkeys.modifiersSymbol))", isOn: $model.hotkeysEnabled)
             Toggle("Abrir al iniciar sesión", isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.set($0) }))
             Toggle("Abrir sólo en la barra de menús", isOn: $model.startHidden)
+            Toggle("Quitar del Dock al cerrar la ventana", isOn: $model.hideDockWhenClosed)
         }
         Divider()
         if let r = updater.available {

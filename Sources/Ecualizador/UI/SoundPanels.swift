@@ -95,7 +95,7 @@ struct ParamSlider: View {
             HStack {
                 SectionLabel(label)
                 Spacer(minLength: 8)
-                Text(text).font(Theme.mono).foregroundStyle(Color(hex: 0xC9D0DB)).fixedSize()
+                Text(text).font(Theme.mono).foregroundStyle(Theme.textSoft).fixedSize()
             }
             Slider(value: $value, in: range)
                 .tint(tint)
@@ -282,8 +282,8 @@ private struct SpatialDiagram: View {
             // Cabeza mirando hacia arriba (al frente)
             var nose = Path()
             nose.move(to: CGPoint(x: c.x - 4, y: c.y - 9)); nose.addLine(to: CGPoint(x: c.x, y: c.y - 15)); nose.addLine(to: CGPoint(x: c.x + 4, y: c.y - 9))
-            ctx.fill(nose, with: .color(Color(hex: 0xC9D0DB)))
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 10, y: c.y - 11, width: 20, height: 22)), with: .color(Color(hex: 0xC9D0DB)))
+            ctx.fill(nose, with: .color(Theme.textSoft))
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 10, y: c.y - 11, width: 20, height: 22)), with: .color(Theme.textSoft))
             ctx.fill(Path(roundedRect: CGRect(x: c.x - 13, y: c.y - 4, width: 4, height: 8), cornerRadius: 2), with: .color(Theme.dim))
             ctx.fill(Path(roundedRect: CGRect(x: c.x + 9, y: c.y - 4, width: 4, height: 8), cornerRadius: 2), with: .color(Theme.dim))
 
@@ -311,7 +311,7 @@ private struct EnhancementsCard: View {
         let en = model.enhance
         SoundCard(section: .mejoras, icon: "wand.and.stars", title: "Mejoras de audio", subtitle: "Refuerzos adicionales del sonido",
                   summary: summary(en),
-                  isOn: $model.enhance.enabled, tint: Color(hex: 0xD77BFF), toggleHelp: "Encender/apagar las mejoras") {
+                  isOn: $model.enhance.enabled, tint: Theme.purple, toggleHelp: "Encender/apagar las mejoras") {
             VStack(alignment: .leading, spacing: 8) {
                 row("Refuerzo de graves", $model.enhance.bass, en.bass, "Más cuerpo y pegada en los graves")
                 row("Claridad", $model.enhance.clarity, en.clarity, "Más presencia y brillo en los agudos")
@@ -329,6 +329,6 @@ private struct EnhancementsCard: View {
 
     private func row(_ label: String, _ v: Binding<Double>, _ value: Double, _ help: String) -> some View {
         ParamSlider(label: label, value: v, range: 0...1,
-                    text: value < 0.01 ? "Apagado" : percent(value), tint: Color(hex: 0xD77BFF), help: help)
+                    text: value < 0.01 ? "Apagado" : percent(value), tint: Theme.purple, help: help)
     }
 }
