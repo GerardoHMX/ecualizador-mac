@@ -268,13 +268,7 @@
           <span class="guide-kicker">Eje horizontal · Frecuencia (Hz)</span>
           <h3>De grave a agudo</h3>
           <p>De izquierda a derecha va de los sonidos más <b>graves</b> (20 Hz, el retumbe que casi se siente en el pecho) a los más <b>agudos</b> (20 kHz, el «aire» de una grabación).</p>
-          <ul>
-            <li><b>Sub-graves</b> · 20–60 Hz: bombo, retumbe.</li>
-            <li><b>Graves</b> · 60–250 Hz: bajo, cuerpo.</li>
-            <li><b>Medios</b> · 250 Hz–2 kHz: voces, guitarras, piano.</li>
-            <li><b>Presencia</b> · 2–6 kHz: claridad, consonantes.</li>
-            <li><b>Brillo</b> · 6–20 kHz: platillos, aire.</li>
-          </ul>
+          <p>Se divide en <b>7 zonas</b>: subgraves, graves, medios bajos, medios, presencia, claridad y aire. <a href="#zonas">Mira qué hace cada una ↓</a></p>
           <p class="guide-note">La escala es logarítmica: de 20 a 200 Hz ocupa lo mismo que de 2 a 20 kHz, igual que como lo percibe el oído.</p>
         </article>
         <article class="guide-card reveal" data-part="y" style="--c:var(--green)">
@@ -300,6 +294,172 @@
           <p class="guide-note">En la app, arrastra un punto para moverlo; doble clic lo regresa a 0 dB.</p>
         </article>
       </div>
+    </section>
+
+    <!-- Las 7 zonas del sonido -->
+    <section class="section zones" id="zonas">
+      <div class="section-head reveal">
+        <p class="eyebrow">Las 7 zonas del sonido</p>
+        <h2>Qué mueve <span class="grad">cada parte de la curva.</span></h2>
+        <p class="lead">Cada zona de frecuencia aporta algo distinto. Aquí está qué hace, qué pasa si la subes o la bajas y qué bandas de Ecualizador la controlan. Pulsa <b>Escuchar</b> para oírla sola.</p>
+      </div>
+
+      <div class="zone-bar reveal" aria-label="Zonas de frecuencia de grave a agudo">
+        <div class="zone-segs">
+          <button type="button" class="zone-seg" data-zone="1" style="--c:#5B7CFF" aria-label="Subgraves, 20–60 Hz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><circle cx="12" cy="14" r="5"/><circle cx="12" cy="14" r="1.6"/><circle cx="12" cy="5.8" r="1.2"/></svg><span class="zone-seg-n">1</span><span class="zone-seg-name">Subgraves</span>
+          </button>
+          <button type="button" class="zone-seg" data-zone="2" style="--c:#4FA8FF" aria-label="Graves, 60–250 Hz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z"/><path d="M16.5 9a4 4 0 0 1 0 6M19.5 6a8.5 8.5 0 0 1 0 12"/></svg><span class="zone-seg-n">2</span><span class="zone-seg-name">Graves</span>
+          </button>
+          <button type="button" class="zone-seg" data-zone="3" style="--c:#3DD6B5" aria-label="Medios bajos, 250–500 Hz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9"/><path d="M7 3.5l3.5 4.5M17 3.5l-3.5 4.5"/></svg><span class="zone-seg-n">3</span><span class="zone-seg-name">Medios bajos</span>
+          </button>
+          <button type="button" class="zone-seg" data-zone="4" style="--c:#6FD99A" aria-label="Medios, 500 Hz–2 kHz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7"/></svg><span class="zone-seg-n">4</span><span class="zone-seg-name">Medios</span>
+          </button>
+          <button type="button" class="zone-seg" data-zone="5" style="--c:#F5C542" aria-label="Presencia, 2–4 kHz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15v-3a8.5 8.5 0 0 1 17 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg><span class="zone-seg-n">5</span><span class="zone-seg-name">Presencia</span>
+          </button>
+          <button type="button" class="zone-seg" data-zone="6" style="--c:#FF8A4C" aria-label="Claridad, 4–6 kHz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="2.6"/><path d="M12 6.4V3.5M12 11.6V21M8 21h8"/></svg><span class="zone-seg-n">6</span><span class="zone-seg-name">Claridad</span>
+          </button>
+          <button type="button" class="zone-seg" data-zone="7" style="--c:#FF6F91" aria-label="Aire, 6–20 kHz">
+            <svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 4.9L17.8 9.8l-4.9 1.9L11 16.6l-1.9-4.9L4.2 9.8l4.9-1.9z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span class="zone-seg-n">7</span><span class="zone-seg-name">Aire</span>
+          </button>
+        </div>
+        <div class="zone-ticks" aria-hidden="true"><span>20 Hz</span><span>60 Hz</span><span>250 Hz</span><span>500 Hz</span><span>2 kHz</span><span>4 kHz</span><span>6 kHz</span><span>20 kHz</span></div>
+      </div>
+
+      <div class="zone-grid">
+        <article class="zone-card reveal" id="zona-1" data-zone="1" style="--c:#5B7CFF">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><circle cx="12" cy="14" r="5"/><circle cx="12" cy="14" r="1.6"/><circle cx="12" cy="5.8" r="1.2"/></svg></span>
+            <div><span class="zone-num">1</span><h3>Subgraves</h3><span class="zone-range">20–60 Hz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="20" data-hi="60" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">El retumbe que se siente más de lo que se oye.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Bombo de electrónica y hip-hop, 808, explosiones en películas.</dd>
+            <dt class="up">Si lo subes</dt><dd>Más impacto y vibración. En exceso retumba y satura las bocinas pequeñas.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Sonido más limpio y controlado; útil en bocinas chicas o de noche.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#FF8A4C">1 · 31 Hz</span><span class="zone-band" style="--b:#F5C542">2 · 63 Hz</span></div>
+            <button type="button" class="zone-play" data-lo="20" data-hi="60" aria-label="Escuchar la zona Subgraves"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+        <article class="zone-card reveal" id="zona-2" data-zone="2" style="--c:#4FA8FF">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z"/><path d="M16.5 9a4 4 0 0 1 0 6M19.5 6a8.5 8.5 0 0 1 0 12"/></svg></span>
+            <div><span class="zone-num">2</span><h3>Graves</h3><span class="zone-range">60–250 Hz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="60" data-hi="250" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">Cuerpo, peso y ritmo.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Bajo eléctrico, bombo, voces masculinas graves.</dd>
+            <dt class="up">Si lo subes</dt><dd>Sonido más lleno y cálido. Demasiado lo vuelve pesado y lento.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Más ligero y ágil; si quitas mucho, suena delgado.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#F5C542">2 · 63 Hz</span><span class="zone-band" style="--b:#9BE15D">3 · 125 Hz</span><span class="zone-band" style="--b:#3DD6B5">4 · 250 Hz</span></div>
+            <button type="button" class="zone-play" data-lo="60" data-hi="250" aria-label="Escuchar la zona Graves"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+        <article class="zone-card reveal" id="zona-3" data-zone="3" style="--c:#3DD6B5">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9"/><path d="M7 3.5l3.5 4.5M17 3.5l-3.5 4.5"/></svg></span>
+            <div><span class="zone-num">3</span><h3>Medios bajos</h3><span class="zone-range">250–500 Hz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="250" data-hi="500" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">Calidez y densidad.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Cuerpo de guitarras y piano, tarola, voces.</dd>
+            <dt class="up">Si lo subes</dt><dd>Más calidez. En exceso suena «encajonado» o turbio.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Despeja la mezcla y quita lo turbio; es de los ajustes más útiles.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#3DD6B5">4 · 250 Hz</span><span class="zone-band" style="--b:#4FB3FF">5 · 500 Hz</span></div>
+            <button type="button" class="zone-play" data-lo="250" data-hi="500" aria-label="Escuchar la zona Medios bajos"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+        <article class="zone-card reveal" id="zona-4" data-zone="4" style="--c:#6FD99A">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7"/></svg></span>
+            <div><span class="zone-num">4</span><h3>Medios</h3><span class="zone-range">500 Hz–2 kHz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="500" data-hi="2000" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">El carácter de casi todos los instrumentos y de la voz.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Voces, guitarras, teclados, diálogos.</dd>
+            <dt class="up">Si lo subes</dt><dd>Todo más al frente. Demasiado suena nasal, como por teléfono.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Sonido más relajado y lejano.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#4FB3FF">5 · 500 Hz</span><span class="zone-band" style="--b:#8C8CFF">6 · 1 kHz</span><span class="zone-band" style="--b:#D77BFF">7 · 2 kHz</span></div>
+            <button type="button" class="zone-play" data-lo="500" data-hi="2000" aria-label="Escuchar la zona Medios"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+        <article class="zone-card reveal" id="zona-5" data-zone="5" style="--c:#F5C542">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15v-3a8.5 8.5 0 0 1 17 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg></span>
+            <div><span class="zone-num">5</span><h3>Presencia</h3><span class="zone-range">2–4 kHz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="2000" data-hi="4000" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">Definición: es lo que hace entender las palabras.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Consonantes, ataque de guitarras y piano.</dd>
+            <dt class="up">Si lo subes</dt><dd>Voces más claras. En exceso cansa el oído.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Más suave, pero las voces se pierden entre la música.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#D77BFF">7 · 2 kHz</span><span class="zone-band" style="--b:#FF6FA8">8 · 4 kHz</span></div>
+            <button type="button" class="zone-play" data-lo="2000" data-hi="4000" aria-label="Escuchar la zona Presencia"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+        <article class="zone-card reveal" id="zona-6" data-zone="6" style="--c:#FF8A4C">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="2.6"/><path d="M12 6.4V3.5M12 11.6V21M8 21h8"/></svg></span>
+            <div><span class="zone-num">6</span><h3>Claridad</h3><span class="zone-range">4–6 kHz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="4000" data-hi="6000" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">Detalle y brillo.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Platillos, las «eses», textura de cuerdas.</dd>
+            <dt class="up">Si lo subes</dt><dd>Más detalle. En exceso suena chillón y las «eses» silban.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Menos agresivo; si quitas mucho, suena opaco.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#FF6FA8">8 · 4 kHz</span><span class="zone-band" style="--b:#FFB86B">9 · 8 kHz</span></div>
+            <button type="button" class="zone-play" data-lo="4000" data-hi="6000" aria-label="Escuchar la zona Claridad"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+        <article class="zone-card reveal" id="zona-7" data-zone="7" style="--c:#FF6F91">
+          <header class="zone-head">
+            <span class="zone-badge"><svg class="zone-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 4.9L17.8 9.8l-4.9 1.9L11 16.6l-1.9-4.9L4.2 9.8l4.9-1.9z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg></span>
+            <div><span class="zone-num">7</span><h3>Aire</h3><span class="zone-range">6–20 kHz</span></div>
+          </header>
+          <svg class="zone-mini" data-lo="6000" data-hi="20000" viewBox="0 0 260 64" aria-hidden="true"></svg>
+          <p class="zone-what">Sensación de espacio y apertura.</p>
+          <dl class="zone-facts">
+            <dt>Lo escuchas en</dt><dd>Brillo de platillos, respiración, reverberación.</dd>
+            <dt class="up">Si lo subes</dt><dd>Más abierto y detallado; también resalta el siseo de grabaciones viejas.</dd>
+            <dt class="down">Si lo bajas</dt><dd>Más oscuro y suave; útil con grabaciones con ruido.</dd>
+          </dl>
+          <div class="zone-foot">
+            <div class="zone-bands"><span>En Ecualizador:</span><span class="zone-band" style="--b:#FFB86B">9 · 8 kHz</span><span class="zone-band" style="--b:#6EE7F0">10 · 16 kHz</span></div>
+            <button type="button" class="zone-play" data-lo="6000" data-hi="20000" aria-label="Escuchar la zona Aire"><span aria-hidden="true">▶</span> Escuchar</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="zone-tips reveal">
+        <div class="zone-tip"><b>Baja antes de subir</b><p>Quitar lo que sobra suena más natural que subir todo lo demás.</p></div>
+        <div class="zone-tip"><b>Pasos pequeños</b><p>2–3 dB ya se notan. Los cambios grandes casi nunca hacen falta.</p></div>
+        <div class="zone-tip"><b>Compara seguido</b><p>Usa <b>Bypass</b> o <b>A/B</b> (⌃⌥⌘C) para oír si de verdad mejoró.</p></div>
+        <div class="zone-tip"><b>Una zona a la vez</b><p>Identifica qué te molesta o qué falta y ajusta sólo esa zona.</p></div>
+      </div>
+      <p class="note reveal">El sonido de «Escuchar» es ruido filtrado a cada zona. Con audífonos se aprecia mejor: las bocinas de una laptop casi no reproducen los subgraves.</p>
     </section>
 
     <!-- Cómo usar -->

@@ -265,9 +265,11 @@
     const fOfX = px => 20 * Math.pow(1000, clamp((px - X0) / W, 0, 1));
     const gains = presetById.rock[2];
     const fmtF = f => f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`;
+    // Las mismas 7 zonas de la sección «Las 7 zonas del sonido»
     const ZONES = [
-      [20, 60, 'Sub-graves', '#4FA8FF'], [60, 250, 'Graves', '#6FD99A'], [250, 2000, 'Medios', '#F5C542'],
-      [2000, 6000, 'Presencia', '#FF8A4C'], [6000, 20000, 'Brillo', '#D77BFF'],
+      [20, 60, 'Subgraves', '#5B7CFF'], [60, 250, 'Graves', '#4FA8FF'], [250, 500, 'Medios bajos', '#3DD6B5'],
+      [500, 2000, 'Medios', '#6FD99A'], [2000, 4000, 'Presencia', '#F5C542'], [4000, 6000, 'Claridad', '#FF8A4C'],
+      [6000, 20000, 'Aire', '#FF6F91'],
     ];
     const zoneOf = f => ZONES.find(z => f >= z[0] && f < z[1]) || ZONES[ZONES.length - 1];
 
@@ -275,7 +277,12 @@
     const gz = mk('g', { class: 'g-zone' });
     ZONES.forEach(([a, b, label, c], i) => {
       mk('rect', { x: x(a), y: Y0, width: x(b) - x(a), height: H, fill: c, 'fill-opacity': i % 2 ? 0.07 : 0.11 }, gz);
-      mk('text', { x: (x(a) + x(b)) / 2, y: Y0 + 18, 'text-anchor': 'middle', 'font-size': 13, fill: c }, gz, label);
+      // Zonas angostas: nombre en dos renglones para que quepa
+      // y las muy angostas, un renglón más abajo para no encimarse con la vecina
+      const words = x(b) - x(a) < 80 ? label.split(' ') : [label];
+      const narrow = x(b) - x(a) < 60 && words.length === 1;
+      const t = mk('text', { x: (x(a) + x(b)) / 2, y: Y0 + (narrow ? 34 : 18), 'text-anchor': 'middle', 'font-size': 12, fill: c }, gz);
+      words.forEach((w, k) => mk('tspan', { x: (x(a) + x(b)) / 2, dy: k ? 14 : 0 }, t, w));
     });
 
     // Áreas de refuerzo / atenuación (eje vertical)
@@ -356,6 +363,99 @@
       c.addEventListener('mouseenter', () => setPart(c.dataset.part));
     });
     setPart('x');
+  })();
+
+  // ---------------------------------------------------------------------------
+  // Las 7 zonas del sonido: mini gráficas, barra que lleva a cada zona y «Escuchar»
+  // ---------------------------------------------------------------------------
+  (function zones() {
+    const cards = $$('.zone-card');
+    if (!cards.length) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, parent) => {
+      const n = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+      parent.appendChild(n);
+      return n;
+    };
+
+    // Mini gráfica: todo el espectro con la zona resaltada y una campana encima
+    $$('.zone-mini').forEach(svg => {
+      const lo = +svg.dataset.lo, hi = +svg.dataset.hi, c = getComputedStyle(svg.closest('.zone-card')).getPropertyValue('--c').trim();
+      const X0 = 4, X1 = 256, B = 46, T = 8;
+      const xf = f => X0 + (X1 - X0) * Math.log10(f / 20) / 3;
+      el('rect', { x: X0, y: T, width: X1 - X0, height: B - T, rx: 6, fill: '#0F1216' }, svg);
+      [100, 1000, 10000].forEach(f => el('line', { x1: xf(f), x2: xf(f), y1: T, y2: B, stroke: '#1F242C' }, svg));
+      el('rect', { x: xf(lo), y: T, width: xf(hi) - xf(lo), height: B - T, fill: c, 'fill-opacity': 0.18 }, svg);
+      const mid = Math.sqrt(lo * hi), sig = Math.max(Math.log10(hi / lo) / 2.2, 0.08);
+      let d = `M ${X0} ${B}`;
+      for (let i = 0; i <= 120; i++) {
+        const f = 20 * Math.pow(1000, i / 120), g = Math.exp(-Math.pow(Math.log10(f / mid) / sig, 2) / 2);
+        d += ` L ${xf(f).toFixed(1)} ${(B - g * (B - T - 6)).toFixed(1)}`;
+      }
+      el('path', { d: d + ` L ${X1} ${B} Z`, fill: c, 'fill-opacity': 0.35, stroke: c, 'stroke-width': 2 }, svg);
+      [[20, '20'], [200, '200'], [2000, '2k'], [20000, '20k']].forEach(([f, t], i, a) => {
+        const n = el('text', { x: xf(f), y: 60, 'font-size': 10, fill: '#8E97A6', 'text-anchor': i === 0 ? 'start' : (i === a.length - 1 ? 'end' : 'middle'), 'font-family': 'ui-monospace, Menlo, monospace' }, svg);
+        n.textContent = t;
+      });
+    });
+
+    // Barra superior: lleva a la tarjeta y la resalta
+    $$('.zone-seg').forEach(seg => seg.addEventListener('click', () => {
+      const card = $(`#zona-${seg.dataset.zone}`);
+      $$('.zone-seg').forEach(s => s.classList.toggle('on', s === seg));
+      card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+      card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+      setTimeout(() => card.classList.remove('flash'), 1800);
+    }));
+
+    // Escuchar: ruido rosa filtrado a la zona, unos segundos y con volumen moderado
+    let ctx = null, current = null;
+    const pinkNoise = ac => {
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+        b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+      }
+      return buf;
+    };
+    const stop = () => {
+      if (!current) return;
+      const { src, gain, btn, timer } = current;
+      clearTimeout(timer);
+      const t = ctx.currentTime;
+      gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + 0.12);
+      src.stop(t + 0.15);
+      btn.classList.remove('playing'); btn.innerHTML = '<span aria-hidden="true">▶</span> Escuchar';
+      current = null;
+    };
+    $$('.zone-play').forEach(btn => btn.addEventListener('click', () => {
+      const same = current && current.btn === btn;
+      stop();
+      if (same) return;
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      const lo = +btn.dataset.lo, hi = +btn.dataset.hi;
+      const src = ctx.createBufferSource(); src.buffer = pinkNoise(ctx); src.loop = true;
+      let node = src;
+      // Dos pasa-altos y dos pasa-bajos en cascada: bordes de la zona bien definidos
+      [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]].forEach(([type, f]) => {
+        const bq = ctx.createBiquadFilter(); bq.type = type; bq.frequency.value = Math.min(f, ctx.sampleRate * 0.45); bq.Q.value = 0.71;
+        node.connect(bq); node = bq;
+      });
+      // El ruido rosa tiene la misma energía por octava: las zonas angostas se compensan para sonar parejas
+      const octaves = Math.log2(hi / lo), level = 0.5 / Math.sqrt(Math.max(octaves, 0.5));
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      node.connect(gain).connect(ctx.destination);
+      const t = ctx.currentTime;
+      gain.gain.linearRampToValueAtTime(level, t + 0.15);
+      src.start();
+      btn.classList.add('playing'); btn.innerHTML = '<span aria-hidden="true">■</span> Detener';
+      current = { src, gain, btn, timer: setTimeout(stop, 4000) };
+    }));
   })();
 
   (function roomDemo() {
