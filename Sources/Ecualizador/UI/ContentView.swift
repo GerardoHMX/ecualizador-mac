@@ -1,25 +1,76 @@
+import AppKit
 import SwiftUI
+
+/// Secciones del menú lateral.
+enum AppSection: String, CaseIterable, Identifiable {
+    case eq, efectos, espacial, mejoras, nivel, fuentes, automatizacion
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .eq: "Ecualizador"
+        case .efectos: "Efectos"
+        case .espacial: "Audio espacial"
+        case .mejoras: "Mejoras"
+        case .nivel: "Nivel"
+        case .fuentes: "Fuentes"
+        case .automatizacion: "Automatización"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .eq: "slider.vertical.3"
+        case .efectos: "hifispeaker.2"
+        case .espacial: "headphones"
+        case .mejoras: "wand.and.stars"
+        case .nivel: "speedometer"
+        case .fuentes: "square.grid.2x2"
+        case .automatizacion: "bolt"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .eq: Theme.accent
+        case .efectos: Theme.blue
+        case .espacial: Theme.green
+        case .mejoras: Theme.purple
+        default: Theme.textSoft
+        }
+    }
+}
+
+/// Dirección de la guía de uso en el sitio.
+let howToUseURL = URL(string: "https://gerardohmx.github.io/ecualizador-mac/#leer-grafica")!
 
 struct ContentView: View {
     @Environment(EQModel.self) private var model
     @Environment(Updater.self) private var updater
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("seccion.actual") private var sectionRaw = AppSection.eq.rawValue
+
+    private var section: Binding<AppSection> {
+        Binding(get: { AppSection(rawValue: sectionRaw) ?? .eq }, set: { sectionRaw = $0.rawValue })
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HeaderBar()
-            Divider().overlay(Theme.border)
-            GeometryReader { g in
+        HStack(spacing: 0) {
+            Sidebar(section: section)
+            VStack(spacing: 0) {
+                TopBar(section: section)
+                Divider().overlay(Theme.border)
                 ScrollView {
-                    layout(width: g.size.width - 32)
-                        .padding(16)
+                    SectionContent(section: section)
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
         }
         .background(background)
         .environment(\.surfaceOpacity, model.surfaceOpacity)
         .foregroundStyle(Theme.text)
-        .frame(minWidth: 760, minHeight: 600)
+        .frame(minWidth: 900, minHeight: 640)
         .onAppear {
             AppState.shared.openMain = { [openWindow] in openWindow(id: "main") }
             NSApp.setActivationPolicy(.regular)
@@ -32,123 +83,264 @@ struct ContentView: View {
     private var background: some View {
         Theme.window.opacity(model.translucent ? model.windowOpacity : 1).ignoresSafeArea()
     }
-
-    /// Distribución según el ancho disponible: 3 columnas, 2 columnas o una sola.
-    @ViewBuilder
-    private func layout(width w: CGFloat) -> some View {
-        if w >= 1310 {
-            HStack(alignment: .top, spacing: 16) {
-                VStack(spacing: 16) {
-                    SourcesPanel()
-                    AutomationPanel()
-                }
-                .frame(width: 270)
-                MainColumn(width: w - 270 - 300 - 32)
-                LevelPanel().frame(width: 300)
-            }
-        } else if w >= 880 {
-            HStack(alignment: .top, spacing: 16) {
-                VStack(spacing: 16) {
-                    SourcesPanel()
-                    LevelPanel()
-                    AutomationPanel()
-                }
-                .frame(width: 290)
-                MainColumn(width: w - 290 - 16)
-            }
-        } else {
-            VStack(spacing: 16) {
-                MainColumn(width: w)
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 16) {
-                        SourcesPanel()
-                        AutomationPanel()
-                    }
-                    LevelPanel()
-                }
-            }
-        }
-    }
 }
 
-private struct MainColumn: View {
-    let width: CGFloat
+// MARK: - Menú lateral
 
-    var body: some View {
-        VStack(spacing: 12) {
-            Toolbar()
-            GraphView().frame(height: 330)
-            Legend()
-            SoundControls(width: width)
-            BandStrip()
-            if width >= 760 {
-                HStack(alignment: .top, spacing: 12) {
-                    BandDetail()
-                    ToneView().frame(width: 300)
-                }
-            } else {
-                BandDetail()
-                ToneView()
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-private struct HeaderBar: View {
+/// Menú de secciones: expandido (ícono + nombre) o sólo íconos. Se recuerda cómo se dejó.
+private struct Sidebar: View {
+    @Binding var section: AppSection
     @Environment(EQModel.self) private var model
     @Environment(AudioController.self) private var controller
+    @Environment(LoginItem.self) private var loginItem
     @Environment(\.surfaceOpacity) private var surfaceOpacity
+    @AppStorage("barraLateral.expandida") private var expanded = true
     @State private var confirmReset = false
     @State private var showAppearance = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) { title; Spacer(minLength: 8); UpdateChip(); VolumeControl(); ab; reset; bypass; power; more }
-            VStack(spacing: 8) {
-                HStack(spacing: 14) { title; Spacer(minLength: 8); UpdateChip(); bypass; power; more }
-                HStack(spacing: 14) { VolumeControl(); Spacer(minLength: 8); ab; reset }
+        VStack(alignment: expanded ? .leading : .center, spacing: 4) {
+            // Los semáforos de la ventana quedan arriba a la izquierda
+            Group {
+                if expanded {
+                    HStack { Spacer(); toggleButton }.frame(height: 28)
+                } else {
+                    Color.clear.frame(height: 22)
+                    toggleButton
+                }
             }
+            .padding(.bottom, 10)
+
+            ForEach(AppSection.allCases) { s in item(s) }
+
+            Spacer(minLength: 12)
+
+            Link(destination: howToUseURL) {
+                row(icon: "questionmark.circle", title: "Cómo usar", trailing: Image(systemName: "arrow.up.right.square").font(.system(size: 11)).foregroundStyle(Theme.dim))
+            }
+            .buttonStyle(.plain)
+            .help("Cómo usar Ecualizador (abre la guía en el sitio)")
+
+            if expanded { themeBox } else { themeCycleButton }
+
+            settingsMenu
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 12)
+        .frame(width: expanded ? 220 : 76)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.header.opacity(surfaceOpacity))
+        .overlay(alignment: .trailing) { Rectangle().fill(Theme.border).frame(width: 1) }
+        .animation(.easeInOut(duration: 0.2), value: expanded)
     }
 
-    private var title: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "slider.vertical.3").font(.system(size: 18)).foregroundStyle(Theme.accent)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Ecualizador").font(.system(size: 15, weight: .bold))
-                Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.muted)
-                    .lineLimit(1).truncationMode(.middle)
-                    .help(subtitle)
+    private var toggleButton: some View {
+        Button { expanded.toggle() } label: {
+            Image(systemName: "sidebar.left")
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 30, height: 28)
+                .foregroundStyle(Theme.textSoft)
+                .background(Theme.chip, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.chipBorder))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(expanded ? "Contraer menú (sólo íconos)" : "Expandir menú (íconos y nombres)")
+    }
+
+    private func item(_ s: AppSection) -> some View {
+        let on = inUse(s)
+        let selected = section == s
+        return Button { section = s } label: {
+            HStack(spacing: 12) {
+                Image(systemName: s.icon)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(s.tint)
+                    .frame(width: 22)
+                    .overlay(alignment: .topTrailing) {
+                        if !expanded { dot(s, on).offset(x: 8, y: -6) }
+                    }
+                if expanded {
+                    Text(s.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    dot(s, on)
+                }
+            }
+            .foregroundStyle(selected ? Theme.text : Theme.textSoft)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: expanded ? .leading : .center)
+            .background(selected ? Theme.chip : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(s.title + (on ? " · en uso" : ""))
+        .accessibilityLabel(s.title + (on ? ", en uso" : ""))
+    }
+
+    private func dot(_ s: AppSection, _ on: Bool) -> some View {
+        Circle().fill(on ? s.tint : Theme.dim.opacity(0.35)).frame(width: 7, height: 7)
+    }
+
+    /// Fila genérica (ícono + texto) que respeta el modo expandido o sólo íconos.
+    private func row<T: View>(icon: String, title: String, trailing: T) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 15, weight: .medium)).frame(width: 22)
+            if expanded {
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 4)
+                trailing
             }
         }
-        .layoutPriority(-1)
+        .foregroundStyle(Theme.textSoft)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: expanded ? .leading : .center)
+        .contentShape(Rectangle())
     }
 
-    private var ab: some View {
-        HStack(spacing: 4) {
-            Button("A") { model.switchAB(to: .a) }.buttonStyle(ChipStyle(selected: model.ab == .a))
-                .help("Ajuste A. A y B guardan dos versiones del ecualizador para compararlas mientras suena la música. Alterna con \(Hotkeys.modifiersSymbol)C.")
-            Button("B") { model.switchAB(to: .b) }.buttonStyle(ChipStyle(selected: model.ab == .b))
-                .help("Ajuste B. La primera vez empieza como copia de A: cámbialo y compara. Alterna con \(Hotkeys.modifiersSymbol)C.")
+    // MARK: Tema
+
+    private var themeBox: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SectionLabel("Tema")
+                Spacer()
+                Text(themeName).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSoft)
+            }
+            HStack(spacing: 2) {
+                themeButton(.dark, "moon.fill", "Oscuro")
+                themeButton(.light, "sun.max.fill", "Claro")
+                themeButton(.system, "circle.lefthalf.filled", "Automático (como macOS)")
+            }
+            .padding(3)
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.border))
+            HStack {
+                Text("Translúcida").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textSoft)
+                Spacer()
+                SwitchToggle(isOn: $model.translucent).help("Ventana translúcida: deja ver lo que hay detrás")
+            }
         }
+        .padding(10)
+        .background(Theme.chip.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
+        .padding(.vertical, 4)
     }
 
-    private var reset: some View {
+    private func themeButton(_ t: AppTheme, _ icon: String, _ label: String) -> some View {
+        let on = model.theme == t
+        return Button { model.theme = t } label: {
+            Image(systemName: icon)
+                .font(.system(size: 12))
+                .frame(maxWidth: .infinity, minHeight: 26)
+                .foregroundStyle(on ? Theme.text : Theme.dim)
+                .background(on ? Theme.chip : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Tema " + label.lowercased())
+        .accessibilityLabel("Tema " + label.lowercased())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var themeCycleButton: some View {
         Button {
-            confirmReset = true
+            model.theme = model.theme == .dark ? .light : (model.theme == .light ? .system : .dark)
         } label: {
-            Label("Restablecer", systemImage: "arrow.counterclockwise")
+            row(icon: model.theme == .dark ? "moon.fill" : (model.theme == .light ? "sun.max.fill" : "circle.lefthalf.filled"),
+                title: "Tema", trailing: EmptyView())
         }
-        .buttonStyle(ChipStyle())
-        .help("Volver todo el sonido a los valores de fábrica")
+        .buttonStyle(.plain)
+        .help("Tema: \(themeName) (clic para cambiar)")
+    }
+
+    private var themeName: String {
+        switch model.theme {
+        case .dark: "Oscuro"
+        case .light: "Claro"
+        case .system: "Automático"
+        }
+    }
+
+    // MARK: Ajustes
+
+    private var settingsMenu: some View {
+        Menu {
+            Button("Apariencia…", systemImage: "paintpalette") { showAppearance = true }
+            Button("Restablecer todo…", systemImage: "arrow.counterclockwise") { confirmReset = true }
+            Divider()
+            Button("Buscar actualizaciones…", systemImage: "arrow.down.circle") { AppState.shared.updater.checkFromMenu() }
+            Button("Desinstalar Ecualizador…", systemImage: "trash") { Uninstaller.confirmAndUninstall() }
+        } label: {
+            row(icon: "gearshape", title: "Ajustes", trailing: Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)).foregroundStyle(Theme.dim))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .help("Ajustes: apariencia, restablecer, actualizaciones y desinstalar")
+        .popover(isPresented: $showAppearance, arrowEdge: .trailing) { AppearancePopover() }
         .confirmationDialog("¿Restablecer todo?", isPresented: $confirmReset) {
             Button("Restablecer todo", role: .destructive) { model.resetAll() }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("El ecualizador, los efectos de sonido, el audio espacial, las mejoras, el volumen (general y de cada app), el balance y el objetivo de nivel vuelven a sus valores de fábrica. Se conservan «Igualar sonoridad», el limitador, las apps interceptadas y la salida de audio.")
+        }
+    }
+
+    private func inUse(_ s: AppSection) -> Bool {
+        switch s {
+        case .eq: model.eqEnabled
+        case .efectos: model.effects.enabled
+        case .espacial: model.spatial.enabled
+        case .mejoras: model.enhance.enabled
+        case .nivel: model.autoGain || model.limiter
+        case .fuentes: controller.isRunning
+        case .automatizacion: model.perDeviceProfiles || model.hotkeysEnabled || loginItem.isEnabled
+        }
+    }
+}
+
+// MARK: - Barra superior
+
+private struct TopBar: View {
+    @Binding var section: AppSection
+    @Environment(EQModel.self) private var model
+    @Environment(AudioController.self) private var controller
+    @Environment(\.surfaceOpacity) private var surfaceOpacity
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { title; Spacer(minLength: 8); UpdateChip(); LoudnessBadge(section: $section); VolumeControl(); ab; bypass; power }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 14) { title; Spacer(minLength: 8); UpdateChip(); bypass; power }
+                HStack(spacing: 14) { LoudnessBadge(section: $section); VolumeControl(); Spacer(minLength: 8); ab }
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 12)
+        .background(Theme.header.opacity(surfaceOpacity))
+    }
+
+    /// El preset como título grande, con su menú; arriba, de dónde viene y a dónde va el audio.
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                .lineLimit(1).truncationMode(.middle).help(subtitle)
+            PresetTitleMenu()
+        }
+        .layoutPriority(-1)
+    }
+
+    private var subtitle: String {
+        let what = model.systemWide ? "todo el sistema" : "\(model.selectedApps.count) apps"
+        let route = controller.isRunning ? "\(what) → \(controller.outputName)" : "sin interceptar"
+        let kind = model.isAdvanced ? "Modo avanzado" : (model.autoGenre ? "Preset · automático según la música" : "Preset")
+        return "\(kind) · \(route)"
+    }
+
+    private var ab: some View {
+        HStack(spacing: 2) {
+            Button("A") { model.switchAB(to: .a) }.buttonStyle(ChipStyle(selected: model.ab == .a, compact: true))
+                .help("Ajuste A. A y B guardan dos versiones del ecualizador para compararlas mientras suena la música. Alterna con \(Hotkeys.modifiersSymbol)C.")
+            Button("B") { model.switchAB(to: .b) }.buttonStyle(ChipStyle(selected: model.ab == .b, compact: true))
+                .help("Ajuste B. La primera vez empieza como copia de A: cámbialo y compara. Alterna con \(Hotkeys.modifiersSymbol)C.")
         }
     }
 
@@ -167,29 +359,228 @@ private struct HeaderBar: View {
         .buttonStyle(ChipStyle(selected: model.engineEnabled))
         .help("Encender/apagar la captura de audio")
     }
+}
 
-    private var more: some View {
+/// Título grande con el preset actual; al pulsarlo, la lista de presets.
+private struct PresetTitleMenu: View {
+    @Environment(EQModel.self) private var model
+
+    var body: some View {
         Menu {
-            Button("Apariencia…", systemImage: "paintpalette") { showAppearance = true }
+            Toggle("Automático según la música", isOn: Binding(get: { model.autoGenre }, set: { model.autoGenre = $0 }))
             Divider()
-            Button("Colapsar todas las secciones", systemImage: "rectangle.compress.vertical") { SectionKey.setAll(collapsed: true) }
-            Button("Expandir todas las secciones", systemImage: "rectangle.expand.vertical") { SectionKey.setAll(collapsed: false) }
+            ForEach(PresetGroup.allCases, id: \.self) { g in
+                Section(g.rawValue) {
+                    ForEach(Presets.all.filter { $0.group == g }) { p in
+                        Button((currentPreset == p.id ? "✓ " : "") + p.name) { model.applyPreset(p.id) }
+                    }
+                }
+            }
             Divider()
-            Button("Buscar actualizaciones…", systemImage: "arrow.down.circle") { AppState.shared.updater.checkFromMenu() }
-            Button("Desinstalar Ecualizador…", systemImage: "trash") { Uninstaller.confirmAndUninstall() }
+            Button(model.isAdvanced ? "Volver a 10 bandas" : "Modo avanzado (bandas libres)") {
+                model.setMode(model.isAdvanced ? .graphic : .advanced)
+            }
         } label: {
-            Image(systemName: "ellipsis.circle").font(.system(size: 15))
+            HStack(spacing: 8) {
+                Text(model.presetName).font(.system(size: 24, weight: .bold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+            }
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Más opciones")
-        .popover(isPresented: $showAppearance, arrowEdge: .bottom) { AppearancePopover() }
+        .help("Elegir preset o modo")
     }
 
-    private var subtitle: String {
-        let what = model.systemWide ? "todo el sistema" : "\(model.selectedApps.count) apps"
-        return controller.isRunning ? "Interceptando \(what) → \(controller.outputName)" : "Sin interceptar"
+    private var currentPreset: String? { model.isAdvanced ? model.settings.advancedPresetID : model.settings.presetID }
+}
+
+/// Sonoridad a corto plazo y un mini medidor; al pulsarlo lleva a la sección Nivel.
+private struct LoudnessBadge: View {
+    @Binding var section: AppSection
+    @Environment(EQModel.self) private var model
+    @Environment(MeterModel.self) private var m
+
+    var body: some View {
+        let t = model.target
+        let v = m.shortTerm
+        let has = v > -99
+        let onTarget = has && abs(v - t.value) < 1
+        Button { section = .nivel } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(formatLevel(v)).font(.system(size: 17, weight: .semibold, design: .monospaced))
+                    Text(has ? (onTarget ? "LUFS · en objetivo" : "LUFS · objetivo \(t.label)") : "LUFS · sin señal")
+                        .font(.system(size: 10)).foregroundStyle(onTarget ? Theme.green : Theme.muted)
+                }
+                HStack(alignment: .bottom, spacing: 2) {
+                    ForEach(Array(bars.enumerated()), id: \.offset) { i, h in
+                        RoundedRectangle(cornerRadius: 1.5).fill(i >= bars.count - 2 ? Theme.accent : Theme.blue)
+                            .frame(width: 3, height: max(3, 26 * h))
+                    }
+                }
+                .frame(height: 26, alignment: .bottom)
+                .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Sonoridad · ver medidores y objetivo de nivel")
+    }
+
+    /// Doce barras del espectro de salida (de graves a agudos), 0–1.
+    private var bars: [Double] {
+        let post = m.post
+        guard post.count >= 12 else { return Array(repeating: 0.1, count: 12) }
+        let step = post.count / 12
+        return (0..<12).map { i in
+            let slice = post[(i * step)..<min(post.count, (i + 1) * step)]
+            let db = Double(slice.max() ?? -90)
+            return clamp((db + 80) / 70, 0, 1)
+        }
+    }
+}
+
+// MARK: - Contenido de cada sección
+
+private struct SectionContent: View {
+    @Binding var section: AppSection
+
+    var body: some View {
+        switch section {
+        case .eq: EqualizerSection(section: $section)
+        case .efectos: SingleSection { SoundEffectsCard() }
+        case .espacial: SingleSection { SpatialCard() }
+        case .mejoras: SingleSection { EnhancementsCard() }
+        case .nivel: SingleSection { LevelPanel() }
+        case .fuentes: SingleSection { SourcesPanel() }
+        case .automatizacion: SingleSection { AutomationPanel() }
+        }
+    }
+}
+
+/// Una sección con un solo panel, a un ancho cómodo de leer.
+private struct SingleSection<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        content.frame(maxWidth: 760).frame(maxWidth: .infinity)
+    }
+}
+
+/// Ecualizador: gráfica protagonista, géneros, encendido y preamp, y las bandas.
+private struct EqualizerSection: View {
+    @Binding var section: AppSection
+
+    var body: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 10) {
+                Toolbar()
+                GraphView().frame(minHeight: 320, idealHeight: 380)
+                Legend()
+            }
+            .panel(padding: 14)
+            PresetChips()
+            EqualizerStrip()
+            BandStrip()
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    BandDetail()
+                    ToneView().frame(width: 300)
+                }
+                VStack(spacing: 12) {
+                    BandDetail()
+                    ToneView()
+                }
+            }
+        }
+    }
+}
+
+/// Géneros (y el modo automático) bajo la gráfica, en varios renglones si no caben en uno.
+private struct PresetChips: View {
+    @Environment(EQModel.self) private var model
+
+    var body: some View {
+        let current = model.isAdvanced ? model.settings.advancedPresetID : model.settings.presetID
+        // Salta de renglón cuando no caben: todos los presets a la vista, sin desplazamiento lateral.
+        FlowLayout(spacing: 6, lineSpacing: 6) {
+                Button { model.autoGenre.toggle() } label: {
+                    Label(model.autoGenre ? (model.detected.map { "Automático · \($0.label)" } ?? "Automático · escuchando…") : "Automático",
+                          systemImage: "waveform.badge.magnifyingglass")
+                }
+                .buttonStyle(ChipStyle(selected: model.autoGenre))
+                .help(model.isAdvanced ? "Elegir el preset según la música: ajusta las 10 bandas base y respeta las que agregaste"
+                                       : "Elegir el preset según la música que suena")
+                ForEach(Presets.all) { p in
+                    Button(p.name) { model.applyPreset(p.id) }
+                        .buttonStyle(ChipStyle(selected: !model.autoGenre && current == p.id))
+                        .help(p.desc.isEmpty ? p.name : p.desc)
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Franja del ecualizador: encender/apagar, preset actual y preamp. Los demás controles de sonido
+/// (efectos, audio espacial, mejoras) tienen su propia pestaña.
+private struct EqualizerStrip: View {
+    @Environment(EQModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { status; Spacer(minLength: 12); preamp.frame(width: 300); compensate; SwitchToggle(isOn: $model.eqEnabled).help(toggleHelp) }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack { status; Spacer(minLength: 12); SwitchToggle(isOn: $model.eqEnabled).help(toggleHelp) }
+                HStack(spacing: 12) { preamp; compensate }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .panel(padding: 0)
+    }
+
+    private var toggleHelp: String { "Encender/apagar el ecualizador (bandas y tono)" }
+
+    private var status: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "slider.vertical.3")
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(model.eqEnabled ? Theme.accent.opacity(0.18) : Theme.chip, in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(model.eqEnabled ? Theme.accent : Theme.dim)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Ecualizador").font(.system(size: 14, weight: .semibold))
+                Text(model.eqEnabled ? "En uso · \(model.presetName)" : "Apagado: la curva no se aplica")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(model.eqEnabled ? Theme.accent : Theme.dim)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var preamp: some View {
+        HStack(spacing: 10) {
+            Text("Preamp").font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Slider(value: Binding(get: { model.settings.preamp },
+                                  set: { model.settings.preamp = ($0 * 10).rounded() / 10 }), in: -15...15)
+                .controlSize(.small)
+                .tint(Theme.accent)
+                .help("Ganancia antes del EQ: deja margen a los realces")
+            Text(formatDB(model.settings.preamp) + " dB").font(Theme.mono).foregroundStyle(Theme.textSoft)
+                .frame(width: 62, alignment: .trailing)
+        }
+    }
+
+    private var compensate: some View {
+        let mb = model.maxBoost
+        return Button("Compensar picos") { model.compensatePreamp() }
+            .buttonStyle(ChipStyle(compact: true))
+            .disabled(mb <= 0.05)
+            .help(mb > 0.05 ? "Bajar el preamp \(String(format: "%.1f", mb)) dB para evitar saturación" : "La curva no tiene realces que compensar")
     }
 }
 

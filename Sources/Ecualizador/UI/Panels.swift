@@ -6,33 +6,14 @@ struct SourcesPanel: View {
     @Environment(EQModel.self) private var model
     @Environment(SourceCatalog.self) private var catalog
     @Environment(AudioController.self) private var controller
-    @AppStorage(SectionKey.fuentes.storageKey) private var collapsed = false
 
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
-            CollapsibleHeader(title: "Fuentes interceptadas", collapsed: $collapsed,
-                              active: controller.isRunning, summary: summary, tint: statusTint)
-            if !collapsed { content }
+            SectionLabel("Fuentes interceptadas")
+            content
         }
-        .panel(highlight: collapsed && controller.isRunning ? Theme.green : nil)
-    }
-
-    private var summary: String {
-        var what = model.systemWide ? "Todo el sistema" : "\(model.selectedApps.count) apps"
-        let custom = model.customVolumeKeys.count
-        if custom > 0 { what += " · \(custom) con volumen propio" }
-        switch controller.state {
-        case .running: return "Procesando · \(what) → \(controller.outputName)"
-        case .stopped: return "Iniciando…"
-        case .idle(let reason): return "En pausa · \(reason)"
-        case .failed: return "Error: ábrela para reintentar"
-        }
-    }
-
-    private var statusTint: Color {
-        if case .failed = controller.state { return Theme.red }
-        return Theme.green
+        .panel()
     }
 
     @ViewBuilder
@@ -219,18 +200,15 @@ struct BandStrip: View {
     @Environment(EQModel.self) private var model
     @State private var stripPosition: Int?
     @Environment(\.surfaceOpacity) private var surfaceOpacity
-    @AppStorage(SectionKey.bandas.storageKey) private var collapsed = false
 
     var body: some View {
-        let active = model.eqEnabled
         VStack(alignment: .leading, spacing: 0) {
-            CollapsibleHeader(title: "Bandas", collapsed: $collapsed, active: active,
-                              summary: active ? "En uso · \(model.presetName)" : "Ecualizador apagado", tint: Theme.accent)
-                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, collapsed ? 10 : 0)
-            if !collapsed { strip }
+            SectionLabel("Bandas")
+                .padding(.horizontal, 12).padding(.top, 10)
+            strip
         }
         .background(Theme.panel.opacity(surfaceOpacity), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(collapsed && active ? Theme.accent.opacity(0.55) : Theme.border))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
     }
 
     private var strip: some View {
@@ -263,6 +241,14 @@ struct BandStrip: View {
                     .background(i == sel ? Theme.selectedBG : Theme.field, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == sel ? Theme.band(i) : Theme.border))
                     .opacity(b.enabled ? 1 : 0.5)
+                    .overlay(alignment: .topTrailing) {
+                        // Modo avanzado con automático: marca las bandas base que ajusta el preset
+                        if model.isAdvanced && model.autoGenre && EQModel.isBaseBand(b) {
+                            Image(systemName: "waveform").font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(Theme.accent).padding(6)
+                                .help("La ajusta el automático")
+                        }
+                    }
                     .onTapGesture { model.selected = i }
                     .id(i)
                 }
@@ -305,7 +291,6 @@ struct BandStrip: View {
 
 struct BandDetail: View {
     @Environment(EQModel.self) private var model
-    @AppStorage(SectionKey.banda.storageKey) private var collapsed = false
 
     var body: some View {
         let i = model.selectedIndex
@@ -324,13 +309,8 @@ struct BandDetail: View {
                 Button("Todo a 0 dB") { model.resetGains() }
                     .buttonStyle(ChipStyle())
                     .help(model.isAdvanced ? "Poner todas las bandas en 0 dB" : "Poner las 10 bandas en 0 dB")
-                CollapseButton(collapsed: $collapsed)
             }
-            if collapsed {
-                StatusPill(active: model.eqEnabled,
-                           text: "\(formatDB(b.gain)) dB · Q \(String(format: "%.2f", b.q))" + (model.eqEnabled ? "" : " · ecualizador apagado"),
-                           tint: color)
-            } else if model.isAdvanced {
+            if model.isAdvanced {
                 AdvancedBandEditor(i: i, b: b, color: color, r: r)
             } else {
                 detail(i: i, b: b, color: color, r: r)
@@ -438,6 +418,16 @@ private struct AdvancedBandEditor: View {
                     .buttonStyle(ChipStyle(compact: true))
                     .disabled(model.settings.advancedBands.count <= 1)
                     .help("Eliminar esta banda")
+            }
+
+            if model.autoGenre {
+                Label(EQModel.isBaseBand(b)
+                      ? "Banda base: la ajusta el automático. Si la cambias, el automático se apaga."
+                      : "Banda tuya: el automático no la toca.",
+                      systemImage: "waveform.badge.magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(EQModel.isBaseBand(b) ? Theme.accent : Theme.dim)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             // Frecuencia (escala logarítmica 20 Hz – 20 kHz)
@@ -558,12 +548,8 @@ struct NumberField: View {
 
 struct ToneView: View {
     @Environment(EQModel.self) private var model
-    @AppStorage(SectionKey.tono.storageKey) private var collapsed = false
 
     var body: some View {
-        let st = model.settings
-        let shaped = st.bass != 0 || st.mid != 0 || st.treble != 0
-        let active = model.eqEnabled && shaped
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Tono").font(.system(size: 15, weight: .semibold))
@@ -571,18 +557,10 @@ struct ToneView: View {
                 Button("Restablecer") { model.settings.bass = 0; model.settings.mid = 0; model.settings.treble = 0 }
                     .buttonStyle(ChipStyle())
                     .help("Poner tono en 0 dB")
-                CollapseButton(collapsed: $collapsed)
             }
-            if collapsed {
-                StatusPill(active: active,
-                           text: shaped ? "\(active ? "En uso" : "Ecualizador apagado") · G \(formatDB(st.bass)) · M \(formatDB(st.mid)) · A \(formatDB(st.treble))"
-                                        : "Plano (0 dB)",
-                           tint: Theme.accent)
-            } else {
-                knobs
-            }
+            knobs
         }
-        .panel(highlight: collapsed && active ? Theme.accent : nil)
+        .panel()
     }
 
     @ViewBuilder

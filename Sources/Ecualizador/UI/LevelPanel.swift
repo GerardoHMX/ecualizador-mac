@@ -4,25 +4,13 @@ struct LevelPanel: View {
     @Environment(EQModel.self) private var model
     @Environment(MeterModel.self) private var m
     @Environment(AudioController.self) private var controller
-    @AppStorage(SectionKey.nivel.storageKey) private var collapsed = false
 
     var body: some View {
-        let active = model.autoGain || model.limiter
         VStack(alignment: .leading, spacing: 14) {
-            CollapsibleHeader(title: "Nivel y sonoridad", collapsed: $collapsed, active: active, summary: summary, tint: Theme.accent)
-            if !collapsed { content }
+            SectionLabel("Nivel y sonoridad")
+            content
         }
-        .panel(highlight: collapsed && active ? Theme.accent : nil)
-    }
-
-    private var summary: String {
-        var parts = ["Objetivo \(model.target.label)"]
-        if model.autoGain { parts.append("igualando") }
-        if model.limiter { parts.append("limitador") }
-        if !model.autoGain && !model.limiter { parts.append("sin igualar ni limitar") }
-        let st = m.shortTerm
-        if st > -99 { parts.append(formatLevel(st) + " LUFS") }
-        return parts.joined(separator: " · ")
+        .panel()
     }
 
     @ViewBuilder
@@ -86,7 +74,7 @@ struct LevelPanel: View {
                     Spacer()
                     Text(formatDB(model.settings.preamp) + " dB").font(Theme.mono)
                 }
-                Slider(value: $model.settings.preamp, in: -15...15, step: 0.1)
+                Slider(value: Binding(get: { model.settings.preamp }, set: { model.settings.preamp = ($0 * 10).rounded() / 10 }), in: -15...15)
                     .tint(Theme.accent)
                     .help("Ganancia antes del EQ: deja margen a los realces")
                 let mb = model.maxBoost

@@ -15,7 +15,7 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 ## Funciones
 
 - **Ecualizador gráfico de 10 bandas** ISO (31 Hz, 63 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz y 16 kHz) con **factor Q** global (0.1 – 18) y rango de ±6 a ±18 dB.
-- **Modo avanzado** (botón *Avanzado* sobre la gráfica): hasta **20 bandas libres**, cada una con su tipo de filtro (campana, shelf de graves o agudos, corte de graves o agudos, notch), frecuencia, ganancia, Q propio y opción de apagarla sin borrarla. Arrastra los puntos en cualquier dirección; doble clic en un espacio vacío agrega una banda. La primera vez empieza con tu curva de 10 bandas (suena igual) y cada modo conserva su propia curva; elegir un preset vuelve a 10 bandas.
+- **Modo avanzado** (botón *Avanzado* sobre la gráfica): hasta **20 bandas libres**, cada una con su tipo de filtro (campana, shelf de graves o agudos, corte de graves o agudos, notch), frecuencia, ganancia, Q propio y opción de apagarla sin borrarla. Arrastra los puntos en cualquier dirección; doble clic en un espacio vacío agrega una banda. La primera vez empieza con tu curva de 10 bandas (suena igual) y cada modo conserva su propia curva. Los presets y el modo automático también funcionan aquí: ajustan las 10 bandas base y respetan las que agregaste (si mueves una banda base, el automático se apaga).
 - **Dos formas de editar**: arrastrando los puntos de la curva hacia arriba o abajo, o con los faders verticales. Doble clic en un punto lo regresa a 0 dB.
 - **Graves, medios y agudos**: tres perillas de ±12 dB que se suman a la curva.
 - **Cuatro controles independientes**, cada uno con su propio interruptor:
@@ -50,8 +50,8 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 - **Abrir al iniciar sesión**, opcionalmente sólo en la barra de menús.
 - **Quitar del Dock al cerrar** (activado por defecto): al cerrar la ventana la app sigue funcionando y sale del Dock; se abre desde el ícono de la barra de menús o con ⌃⌥⌘O y vuelve al Dock mientras la ventana está abierta.
 - **Aviso de versiones nuevas**: revisa GitHub una vez al día (sólo el número de versión) y, si hay una nueva, muestra un botón **Versión X** en la barra superior con las novedades. **Instalar y reiniciar** la descarga, reemplaza la app y la vuelve a abrir con tus ajustes. También en *Ecualizador › Buscar actualizaciones…*.
-- **Apariencia**: tema **oscuro**, **claro** o **automático** (como macOS) y **ventana translúcida** con opacidad ajustable (80 % por defecto). En el botón ⋯ › *Apariencia…* o en la barra de menús › *Apariencia*.
-- **Secciones colapsables**: oculta los controles que no usas (botón ⌄ de cada sección, o ⋯ › Colapsar todas). Colapsar no apaga nada: la sección muestra «En uso · …» con su ajuste actual y un borde de color mientras sigue activa.
+- **Apariencia**: tema **oscuro**, **claro** o **automático** (como macOS) y **ventana translúcida** con opacidad ajustable (80 % por defecto). En el menú lateral (abajo), en *Ajustes › Apariencia…* (opacidad) o en la barra de menús › *Apariencia*.
+- **Menú lateral por secciones** (Ecualizador, Efectos, Audio espacial, Mejoras, Nivel, Fuentes y Automatización), cada una con un punto de color cuando está en uso. Se contrae a sólo íconos con el botón de arriba y recuerda cómo lo dejaste. Abajo: **Cómo usar** (abre la guía del sitio), el **tema** y **Ajustes**.
 
 <p align="center">
   <img src="docs/captura-controles.png" alt="Los cuatro controles: Ecualizador por género con modo automático, Efectos de sonido, Audio espacial y Mejoras de audio" width="80%">
@@ -102,7 +102,7 @@ Necesitas macOS 14.2 o posterior (Mac con chip Apple o Intel). Si te quedas sin 
 Desde la app, en cualquiera de estos lugares:
 
 - Menú **Ecualizador › Desinstalar Ecualizador…** (junto a «Acerca de»).
-- Botón **⋯** (Más opciones) en la esquina superior derecha de la ventana.
+- **Ajustes** (abajo del menú lateral) › **Desinstalar Ecualizador…**
 - Ícono de la **barra de menús › Desinstalar Ecualizador…**
 
 Al confirmar, la app detiene la captura (el audio vuelve a la normalidad), se mueve a la Papelera, borra tus ajustes y presets y retira el permiso de grabación de audio. Ecualizador no instala controladores ni servicios, así que no queda nada más en tu Mac.
@@ -160,7 +160,7 @@ Si la etiqueta y la versión del `Info.plist` no coinciden, la app rechaza el in
 | `Sources/Ecualizador/Audio/` | Process tap, dispositivo agregado, catálogo de apps y salidas, controlador del motor y detector automático del tipo de música. |
 | `Sources/Ecualizador/DSP/` | Diseño de biquads y analizador (FFT, LUFS, auto-ganancia). |
 | `Sources/Ecualizador/Model/` | Bandas, presets por género, efectos, objetivos de nivel, A/B y persistencia. |
-| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, los cuatro controles de sonido, panel de banda, tono, medidores, automatización y secciones colapsables. |
+| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, los cuatro controles de sonido, panel de banda, tono, medidores, automatización, menú lateral por secciones y apariencia. |
 | `Sources/Ecualizador/Automation/` | Atajos de teclado globales, aviso flotante (HUD) e inicio de sesión. |
 | `scripts/build_app.sh` | Compila y empaqueta `build/Ecualizador.app`. |
 | `scripts/package.sh` | Genera `build/Ecualizador.dmg` universal (Apple Silicon + Intel) para distribuir. |

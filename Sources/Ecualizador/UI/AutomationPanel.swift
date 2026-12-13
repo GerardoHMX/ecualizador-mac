@@ -5,16 +5,13 @@ struct AutomationPanel: View {
     @Environment(EQModel.self) private var model
     @Environment(LoginItem.self) private var loginItem
     @Environment(Updater.self) private var updater
-    @AppStorage(SectionKey.automatizacion.storageKey) private var collapsed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            CollapsibleHeader(title: "Automatización", collapsed: $collapsed, active: !activeParts.isEmpty,
-                              summary: activeParts.isEmpty ? "Nada activo" : "En uso · " + activeParts.joined(separator: ", "),
-                              tint: Theme.blue)
-            if !collapsed { content }
+            SectionLabel("Automatización")
+            content
         }
-        .panel(highlight: collapsed && !activeParts.isEmpty ? Theme.blue : nil)
+        .panel()
         .onAppear { loginItem.refresh() }
     }
 

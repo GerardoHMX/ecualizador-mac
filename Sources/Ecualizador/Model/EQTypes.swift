@@ -73,6 +73,8 @@ struct EQSettings: Codable, Equatable {
     var mode: EQMode = .graphic
     /// Bandas del modo avanzado (vacío hasta que se usa por primera vez).
     var advancedBands: [Band] = []
+    /// Preset aplicado a las bandas base del modo avanzado (nil = curva propia).
+    var advancedPresetID: String?
 
     init() {}
 
@@ -90,6 +92,7 @@ struct EQSettings: Codable, Equatable {
         presetID = try c.decodeIfPresent(String.self, forKey: .presetID) ?? d.presetID
         mode = try c.decodeIfPresent(EQMode.self, forKey: .mode) ?? .graphic
         advancedBands = Array((try c.decodeIfPresent([Band].self, forKey: .advancedBands) ?? []).prefix(advancedMaxBands))
+        advancedPresetID = try c.decodeIfPresent(String.self, forKey: .advancedPresetID)
     }
 }
 

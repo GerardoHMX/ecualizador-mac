@@ -178,12 +178,16 @@ final class EQModel {
         var s = settings
         if isAdvanced {
             guard s.advancedBands.indices.contains(i) else { return }
+            let wasBase = Self.isBaseBand(s.advancedBands[i])
             var b = s.advancedBands[i]
             change(&b)
             b.freq = clamp(b.freq, 20, 20000)
             b.gain = clamp(b.gain, -s.range, s.range)
             b.q = clamp(b.q, 0.1, 18)
             s.advancedBands[i] = b
+            // Las bandas base las ajusta el preset; las que agregaste no lo afectan.
+            guard wasBase else { settings = s; return }
+            s.advancedPresetID = nil
         } else {
             guard s.graphicGains.indices.contains(i) else { return }
             var b = viewBands[i]
@@ -194,6 +198,12 @@ final class EQModel {
         }
         settings = s
         autoGenre = false
+    }
+
+    /// Banda base del modo avanzado: campana en una de las 10 frecuencias ISO. Los presets (y el
+    /// automático) ajustan éstas y respetan las bandas que agregaste.
+    nonisolated static func isBaseBand(_ b: Band) -> Bool {
+        b.type == .peak && graphicFrequencies.contains { abs($0 - b.freq) < 0.5 }
     }
 
     func resetGains() {
@@ -215,8 +225,10 @@ final class EQModel {
         guard mode != settings.mode else { return }
         var s = settings
         if mode == .advanced {
-            if s.advancedBands.isEmpty { s.advancedBands = graphicBands.map { var b = $0; b.id = UUID(); return b } }
-            autoGenre = false
+            if s.advancedBands.isEmpty {
+                s.advancedBands = graphicBands.map { var b = $0; b.id = UUID(); return b }
+                s.advancedPresetID = s.presetID == "custom" ? nil : s.presetID
+            }
         }
         s.mode = mode
         settings = s
@@ -228,6 +240,7 @@ final class EQModel {
     func copyGraphicToAdvanced() {
         var s = settings
         s.advancedBands = graphicBands.map { var b = $0; b.id = UUID(); return b }
+        s.advancedPresetID = s.presetID == "custom" ? nil : s.presetID
         settings = s
         selected = 0
     }
@@ -242,7 +255,6 @@ final class EQModel {
         let newIndex = s.advancedBands.firstIndex { abs($0.freq - clamp(f, 20, 20000)) < 0.01 } ?? 0
         settings = s
         selected = newIndex
-        autoGenre = false
     }
 
     func removeBand(_ i: Int) {
@@ -278,7 +290,8 @@ final class EQModel {
     func applyDetection(_ d: GenreDetection) {
         guard autoGenre else { return }
         detected = d
-        if settings.presetID != d.presetID || isAdvanced { applyPreset(d.presetID, automatic: true) }
+        let current = isAdvanced ? settings.advancedPresetID : settings.presetID
+        if current != d.presetID { applyPreset(d.presetID, automatic: true) }
     }
 
     /// Restablece todo el sonido a los valores de fábrica. Conserva el ruteo (apps, todo el sistema, salida)
@@ -310,10 +323,28 @@ final class EQModel {
         var s = settings
         s.graphicGains = p.gains.map { clamp($0, -s.range, s.range) }
         s.presetID = p.id
-        s.mode = .graphic   // los presets son de 10 bandas; las bandas avanzadas se conservan
+        if s.mode == .advanced {
+            // Modo avanzado: el preset va a las 10 bandas base; las que agregaste no se tocan.
+            Self.applyToBaseBands(p.gains, in: &s)
+            s.advancedPresetID = p.id
+        }
         settings = s
-        selected = min(selected, graphicFrequencies.count - 1)
+        selected = min(selected, max(viewBands.count - 1, 0))
         eqEnabled = true
+    }
+
+    /// Pone las ganancias del preset en las bandas base. Si falta alguna (la moviste o la borraste)
+    /// y hay lugar, la vuelve a crear para que el preset se escuche completo.
+    private static func applyToBaseBands(_ gains: [Double], in s: inout EQSettings) {
+        for (k, f) in graphicFrequencies.enumerated() {
+            let g = clamp(gains[k], -s.range, s.range)
+            if let i = s.advancedBands.firstIndex(where: { isBaseBand($0) && abs($0.freq - f) < 0.5 }) {
+                s.advancedBands[i].gain = g
+            } else if s.advancedBands.count < advancedMaxBands {
+                s.advancedBands.append(Band(type: .peak, freq: f, gain: g, q: s.graphicQ))
+            }
+        }
+        s.advancedBands.sort { $0.freq < $1.freq }
     }
 
     func setRange(_ r: Double) {
@@ -348,7 +379,10 @@ final class EQModel {
     // MARK: - Ajustes por dispositivo de salida
 
     var presetName: String {
-        if isAdvanced { return "Avanzado · \(settings.advancedBands.count) bandas" }
+        if isAdvanced {
+            if let id = settings.advancedPresetID, let p = Presets.all.first(where: { $0.id == id }) { return "\(p.name) · avanzado" }
+            return "Avanzado · \(settings.advancedBands.count) bandas"
+        }
         return settings.presetID == "custom" ? "Personalizado" : (Presets.all.first { $0.id == settings.presetID }?.name ?? "Personalizado")
     }
 
