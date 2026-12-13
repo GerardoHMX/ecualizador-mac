@@ -6,11 +6,37 @@ struct SourcesPanel: View {
     @Environment(EQModel.self) private var model
     @Environment(SourceCatalog.self) private var catalog
     @Environment(AudioController.self) private var controller
+    @AppStorage(SectionKey.fuentes.storageKey) private var collapsed = false
 
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
-            SectionLabel("Fuentes interceptadas")
+            CollapsibleHeader(title: "Fuentes interceptadas", collapsed: $collapsed,
+                              active: controller.isRunning, summary: summary, tint: statusTint)
+            if !collapsed { content }
+        }
+        .panel(highlight: collapsed && controller.isRunning ? Theme.green : nil)
+    }
+
+    private var summary: String {
+        let what = model.systemWide ? "Todo el sistema" : "\(model.selectedApps.count) apps"
+        switch controller.state {
+        case .running: return "Procesando · \(what) → \(controller.outputName)"
+        case .stopped: return "Iniciando…"
+        case .idle(let reason): return "En pausa · \(reason)"
+        case .failed: return "Error: ábrela para reintentar"
+        }
+    }
+
+    private var statusTint: Color {
+        if case .failed = controller.state { return Theme.red }
+        return Theme.green
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "speaker.wave.3.fill")
                     .frame(width: 30, height: 30)
@@ -52,11 +78,16 @@ struct SourcesPanel: View {
                 }
                 .labelsHidden()
                 .help("Dispositivo de salida")
+                if let out = catalog.output(for: model.outputUID), !out.hasHardwareVolume {
+                    Label("\(out.connection ?? "Esta salida") sin volumen en macOS: usa el volumen de Ecualizador (hasta 200 %)",
+                          systemImage: "speaker.wave.2")
+                        .font(.system(size: 11)).foregroundStyle(Theme.blue)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             StatusBox()
         }
-        .panel()
     }
 }
 
@@ -137,12 +168,25 @@ private struct DotLabel: LabelStyle {
 
 struct BandStrip: View {
     @Environment(EQModel.self) private var model
+    @AppStorage(SectionKey.bandas.storageKey) private var collapsed = false
 
     var body: some View {
+        let active = model.eqEnabled
+        VStack(alignment: .leading, spacing: 0) {
+            CollapsibleHeader(title: "Bandas", collapsed: $collapsed, active: active,
+                              summary: active ? "En uso · \(model.presetName)" : "Ecualizador apagado", tint: Theme.accent)
+                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, collapsed ? 10 : 0)
+            if !collapsed { strip }
+        }
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(collapsed && active ? Theme.accent.opacity(0.55) : Theme.border))
+    }
+
+    private var strip: some View {
         let bands = model.viewBands
         let sel = model.selectedIndex
         let r = model.range
-        ScrollView(.horizontal, showsIndicators: false) {
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(Array(bands.enumerated()), id: \.offset) { i, b in
                     VStack(spacing: 6) {
@@ -171,8 +215,6 @@ struct BandStrip: View {
             }
             .padding(12)
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
     }
 }
 
@@ -180,6 +222,7 @@ struct BandStrip: View {
 
 struct BandDetail: View {
     @Environment(EQModel.self) private var model
+    @AppStorage(SectionKey.banda.storageKey) private var collapsed = false
 
     var body: some View {
         let i = model.selectedIndex
@@ -198,8 +241,22 @@ struct BandDetail: View {
                 Button("Todo a 0 dB") { model.resetGains() }
                     .buttonStyle(ChipStyle())
                     .help("Poner las 10 bandas en 0 dB")
+                CollapseButton(collapsed: $collapsed)
             }
+            if collapsed {
+                StatusPill(active: model.eqEnabled,
+                           text: "\(formatDB(b.gain)) dB · Q \(String(format: "%.2f", b.q))" + (model.eqEnabled ? "" : " · ecualizador apagado"),
+                           tint: color)
+            } else {
+                detail(i: i, b: b, color: color, r: r)
+            }
+        }
+        .panel()
+    }
 
+    @ViewBuilder
+    private func detail(i: Int, b: Band, color: Color, r: Double) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             // Banda (frecuencias ISO fijas)
             VStack(alignment: .leading, spacing: 6) {
                 SectionLabel("Banda")
@@ -250,7 +307,6 @@ struct BandDetail: View {
                 }
             }
         }
-        .panel()
     }
 }
 
@@ -298,9 +354,12 @@ struct NumberField: View {
 
 struct ToneView: View {
     @Environment(EQModel.self) private var model
+    @AppStorage(SectionKey.tono.storageKey) private var collapsed = false
 
     var body: some View {
-        @Bindable var model = model
+        let st = model.settings
+        let shaped = st.bass != 0 || st.mid != 0 || st.treble != 0
+        let active = model.eqEnabled && shaped
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Tono").font(.system(size: 15, weight: .semibold))
@@ -308,7 +367,24 @@ struct ToneView: View {
                 Button("Restablecer") { model.settings.bass = 0; model.settings.mid = 0; model.settings.treble = 0 }
                     .buttonStyle(ChipStyle())
                     .help("Poner tono en 0 dB")
+                CollapseButton(collapsed: $collapsed)
             }
+            if collapsed {
+                StatusPill(active: active,
+                           text: shaped ? "\(active ? "En uso" : "Ecualizador apagado") · G \(formatDB(st.bass)) · M \(formatDB(st.mid)) · A \(formatDB(st.treble))"
+                                        : "Plano (0 dB)",
+                           tint: Theme.accent)
+            } else {
+                knobs
+            }
+        }
+        .panel(highlight: collapsed && active ? Theme.accent : nil)
+    }
+
+    @ViewBuilder
+    private var knobs: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 knob("Graves", "Shelf · 100 Hz", $model.settings.bass, Theme.band(0), "Graves: realza o atenúa bajo 100 Hz")
                 knob("Medios", "Campana · 1 kHz", $model.settings.mid, Theme.band(1), "Medios: realza o atenúa alrededor de 1 kHz")
@@ -318,7 +394,6 @@ struct ToneView: View {
                 .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .panel()
     }
 
     private func knob(_ label: String, _ sub: String, _ v: Binding<Double>, _ c: Color, _ help: String) -> some View {

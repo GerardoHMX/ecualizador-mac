@@ -4,6 +4,17 @@ import CEQSupport
 
 enum ABSlot: String, Codable { case a, b }
 
+/// Sonido que recuerda cada dispositivo de salida cuando «Ajustes por salida» está activo.
+struct DeviceProfile: Codable, Equatable {
+    var name: String
+    var settings: EQSettings
+    var eqEnabled: Bool
+    var autoGenre: Bool
+    var effects: SoundEffectsSettings
+    var spatial: SpatialSettings
+    var enhance: EnhancementSettings
+}
+
 /// Estado editable de la app. Vive en el hilo principal.
 @Observable
 @MainActor
@@ -23,9 +34,11 @@ final class EQModel {
     var autoGenre = false { didSet { if autoGenre != oldValue { detected = nil; onAutoGenreChange?(); save() } } }
     var detected: GenreDetection?
 
-    // Volumen general (0–1) de la fuente interceptada
+    // Volumen general de la fuente interceptada: 0–1 normal, 1–2 refuerzo (hasta +12 dB)
     var volume: Double = 1 { didSet { if volume != oldValue { soundChanged() } } }
     var muted = false { didSet { soundChanged() } }
+    /// Balance: −1 = sólo izquierda · 0 = centro · +1 = sólo derecha.
+    var balance: Double = 0 { didSet { if balance != oldValue { soundChanged() } } }
 
     // A/B
     var ab: ABSlot = .a
@@ -49,12 +62,29 @@ final class EQModel {
     var selectedApps: Set<String> = [] { didSet { routingChanged() } }
     var outputUID = "" { didSet { routingChanged() } }  // "" = salida predeterminada del sistema
 
+    // Automatización
+    /// Cada dispositivo de salida recuerda su propio sonido y se aplica al cambiar de salida.
+    var perDeviceProfiles = false {
+        didSet {
+            guard perDeviceProfiles != oldValue else { return }
+            if perDeviceProfiles { storeActiveProfile() }
+            save()
+        }
+    }
+    private(set) var activeDeviceUID = ""
+    private(set) var activeDeviceName = ""
+    private(set) var deviceProfiles: [String: DeviceProfile] = [:]
+    var hotkeysEnabled = true { didSet { if hotkeysEnabled != oldValue { onHotkeysChange?(); save() } } }
+    /// Al abrir la app, quedarse sólo en la barra de menús (útil con «Abrir al iniciar sesión»).
+    var startHidden = false { didSet { save() } }
+
     // Enlaces con el motor
     @ObservationIgnored var onSoundChange: (() -> Void)?
     @ObservationIgnored var onLevelChange: (() -> Void)?
     @ObservationIgnored var onRoutingChange: (() -> Void)?
     @ObservationIgnored var onResetIntegrated: (() -> Void)?
     @ObservationIgnored var onAutoGenreChange: (() -> Void)?
+    @ObservationIgnored var onHotkeysChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var loading = false
 
@@ -142,7 +172,7 @@ final class EQModel {
         effects = SoundEffectsSettings()
         spatial = SpatialSettings()
         enhance = EnhancementSettings()
-        volume = 1; muted = false
+        volume = 1; muted = false; balance = 0
         targetID = "l14"
         showPre = true; showPost = true; holdPeaks = true
         engineEnabled = true
@@ -190,10 +220,92 @@ final class EQModel {
         return abs(spatial.azimuth - v.azimuth) < 0.5 && abs(spatial.elevation - v.elevation) < 0.5 && abs(spatial.depth - v.depth) < 0.005
     }
 
-    /// Ganancia lineal del volumen: 0 % = silencio, curva de 40 dB para que el control se sienta natural.
+    // MARK: - Ajustes por dispositivo de salida
+
+    var presetName: String {
+        settings.presetID == "custom" ? "Personalizado" : (Presets.all.first { $0.id == settings.presetID }?.name ?? "Personalizado")
+    }
+
+    /// Avisa que la salida efectiva cambió. Devuelve `true` si se cargó el sonido guardado de esa salida.
+    @discardableResult
+    func outputDeviceChanged(uid: String, name: String) -> Bool {
+        guard !uid.isEmpty else { return false }
+        guard uid != activeDeviceUID else {
+            if !name.isEmpty, name != activeDeviceName { activeDeviceName = name; storeActiveProfile() }
+            return false
+        }
+        if perDeviceProfiles { storeActiveProfile() }
+        activeDeviceUID = uid
+        if !name.isEmpty { activeDeviceName = name }
+        var applied = false
+        if perDeviceProfiles {
+            if let p = deviceProfiles[uid] {
+                apply(p)
+                applied = true
+            } else {
+                storeActiveProfile()
+            }
+        }
+        save()
+        return applied
+    }
+
+    /// Borra lo guardado de las otras salidas; la actual conserva su sonido.
+    func forgetOtherDevices() {
+        deviceProfiles = deviceProfiles.filter { $0.key == activeDeviceUID }
+        save()
+    }
+
+    private func storeActiveProfile() {
+        guard perDeviceProfiles, !activeDeviceUID.isEmpty else { return }
+        deviceProfiles[activeDeviceUID] = DeviceProfile(name: activeDeviceName, settings: settings, eqEnabled: eqEnabled,
+                                                        autoGenre: autoGenre, effects: effects, spatial: spatial, enhance: enhance)
+    }
+
+    private func apply(_ p: DeviceProfile) {
+        settings = Self.migrated(p.settings)
+        eqEnabled = p.eqEnabled
+        effects = p.effects
+        spatial = p.spatial
+        enhance = p.enhance
+        autoGenre = p.autoGenre
+    }
+
+    /// Siguiente/anterior preset (atajos de teclado).
+    func stepPreset(_ delta: Int) {
+        let all = Presets.all
+        let i = all.firstIndex { $0.id == settings.presetID } ?? (delta > 0 ? -1 : 0)
+        applyPreset(all[(i + delta + all.count) % all.count].id)
+    }
+
+    static let maxVolume = 2.0
+    /// Refuerzo máximo sobre 100 %, en dB (200 % = +12 dB).
+    static let boostDB = 12.0
+
+    var isBoosted: Bool { !muted && volume > 1.005 }
+
+    /// Ganancia lineal del volumen: 0 % = silencio, curva de 40 dB hasta 100 % para que el control
+    /// se sienta natural; de 100 % a 200 % sube hasta +12 dB.
     var volumeGain: Float {
         guard !muted, volume > 0.001 else { return 0 }
-        return Float(pow(10, (volume - 1) * 40 / 20))
+        if volume <= 1 { return Float(pow(10, (volume - 1) * 40 / 20)) }
+        return Float(pow(10, (min(volume, Self.maxVolume) - 1) * Self.boostDB / 20))
+    }
+
+    var volumeText: String { muted ? "Mudo" : "\(Int((volume * 100).rounded())) %" }
+
+    var balanceText: String {
+        let pct = Int((abs(balance) * 100).rounded())
+        if pct == 0 { return "Centro" }
+        return balance < 0 ? "I \(pct) %" : "D \(pct) %"
+    }
+
+    /// Volumen con atajos: pasos de 5 %, con un tope suave en 100 % antes de entrar al refuerzo.
+    func stepVolume(_ delta: Double) {
+        if muted { muted = false }
+        var v = ((volume + delta) * 20).rounded() / 20
+        if (volume < 1 && v > 1) || (volume > 1 && v < 1) { v = 1 }
+        volume = clamp(v, 0, Self.maxVolume)
     }
 
     func compensatePreamp() {
@@ -241,7 +353,14 @@ final class EQModel {
         var enhance: EnhancementSettings?
         var volume: Double?
         var muted: Bool?
+        var balance: Double?
         var autoGenre: Bool?
+        var perDeviceProfiles: Bool?
+        var activeDeviceUID: String?
+        var activeDeviceName: String?
+        var deviceProfiles: [String: DeviceProfile]?
+        var hotkeysEnabled: Bool?
+        var startHidden: Bool?
     }
 
     private static let key = "ecualizador.estado.v1"
@@ -256,12 +375,15 @@ final class EQModel {
 
     func saveNow() {
         if ab == .a { slotA = settings } else { slotB = settings }
+        storeActiveProfile()
         let p = Persisted(settings: settings, slotA: slotA, slotB: slotB, ab: ab, bypass: bypass, targetID: targetID,
                           autoGain: autoGain, limiter: limiter, ceiling: ceiling, showPre: showPre, showPost: showPost,
                           holdPeaks: holdPeaks, engineEnabled: engineEnabled, systemWide: systemWide,
                           selectedApps: Array(selectedApps), outputUID: outputUID,
                           eqEnabled: eqEnabled, effects: effects, spatial: spatial, enhance: enhance,
-                          volume: volume, muted: muted, autoGenre: autoGenre)
+                          volume: volume, muted: muted, balance: balance, autoGenre: autoGenre,
+                          perDeviceProfiles: perDeviceProfiles, activeDeviceUID: activeDeviceUID, activeDeviceName: activeDeviceName,
+                          deviceProfiles: deviceProfiles, hotkeysEnabled: hotkeysEnabled, startHidden: startHidden)
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 
@@ -282,7 +404,14 @@ final class EQModel {
         enhance = p.enhance ?? EnhancementSettings()
         volume = p.volume ?? 1
         muted = p.muted ?? false
+        balance = p.balance ?? 0
         autoGenre = p.autoGenre ?? false
+        perDeviceProfiles = p.perDeviceProfiles ?? false
+        activeDeviceUID = p.activeDeviceUID ?? ""
+        activeDeviceName = p.activeDeviceName ?? ""
+        deviceProfiles = p.deviceProfiles ?? [:]
+        hotkeysEnabled = p.hotkeysEnabled ?? true
+        startHidden = p.startHidden ?? false
         loading = false
     }
 
@@ -314,6 +443,7 @@ final class EQModel {
         p.ceiling = Float(pow(10, ceiling / 20))
         p.eqEnabled = eqEnabled ? 1 : 0
         p.volume = volumeGain
+        p.balance = Float(balance)
         EffectsDSP.fill(&p, effects: effects, spatial: spatial, enhance: enhance, sampleRate: sampleRate)
         return p
     }

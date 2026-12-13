@@ -67,6 +67,30 @@ enum CA {
         return devices.first { string($0, kAudioDevicePropertyDeviceUID) == uid }
     }
 
+    /// ¿macOS puede cambiar el volumen de salida de este dispositivo (canal maestro o canales 1–2)?
+    static func hasSettableVolume(_ device: AudioObjectID) -> Bool {
+        for element: UInt32 in [kAudioObjectPropertyElementMain, 1, 2] {
+            var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyVolumeScalar,
+                                                  mScope: kAudioDevicePropertyScopeOutput, mElement: element)
+            var settable: DarwinBoolean = false
+            if AudioObjectHasProperty(device, &addr),
+               AudioObjectIsPropertySettable(device, &addr, &settable) == noErr, settable.boolValue { return true }
+        }
+        return false
+    }
+
+    static func connectionName(_ device: AudioObjectID) -> String? {
+        switch get(device, kAudioDevicePropertyTransportType, default: UInt32(0)) {
+        case kAudioDeviceTransportTypeHDMI: "HDMI"
+        case kAudioDeviceTransportTypeDisplayPort: "DisplayPort"
+        case kAudioDeviceTransportTypeThunderbolt: "Thunderbolt"
+        case kAudioDeviceTransportTypeUSB: "USB"
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: "Bluetooth"
+        case kAudioDeviceTransportTypeAirPlay: "AirPlay"
+        default: nil
+        }
+    }
+
     static var defaultOutputDevice: AudioObjectID {
         return CA.get(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice, default: AudioObjectID(0))
     }

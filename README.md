@@ -23,12 +23,29 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
   - **Efectos de sonido**: entornos acústicos tipo surround (sala de estar, estudio, club, sala de conciertos, cine, catedral, estadio y anfiteatro), con intensidad y amplitud estéreo.
   - **Audio espacial**: sonido 3D para audífonos, con dirección, altura y profundidad ajustables.
   - **Mejoras de audio**: refuerzo de graves, claridad, realce de voces y diálogos, y modo nocturno (compresión).
-- **Volumen general** de la fuente interceptada, con silencio.
+- **Volumen general hasta 200 %** (+12 dB de refuerzo, con un limitador de seguridad que evita la saturación), silencio y **balance izquierda/derecha**. Pulsa el porcentaje junto al volumen para verlos.
+- **Volumen en HDMI y DisplayPort**: muchas pantallas no dejan que macOS cambie su volumen (las teclas no hacen nada). La app lo detecta, lo indica bajo *Salida* y permite controlarlo con su propio volumen o con ⌃⌥⌘↑ / ⌃⌥⌘↓ (requiere *Todo el sistema*).
 - **Restablecer todo**: devuelve el sonido a los valores de fábrica, sin tocar «Igualar sonoridad», el limitador, las apps interceptadas ni la salida.
 - **Analizador de espectro** pre y post EQ, con retención de picos.
 - **Nivel y sonoridad**: objetivos de −14 LUFS, −16 LUFS, −18 dBFS, −6 dBFS, −23 LUFS y −10 LUFS; igualación automática de volumen, preamp con compensación de picos y limitador true peak.
 - **Medidores**: LUFS momentáneo, a corto plazo e integrado (ITU-R BS.1770), true peak, RMS y picos L/R.
 - **Por app o todo el sistema**, salida a cualquier dispositivo, presets, comparación **A/B** e ícono en la barra de menús.
+- **Ajustes por salida**: cada dispositivo (bocinas, audífonos, AirPods…) recuerda su propio sonido y se aplica solo al cambiar de salida.
+- **Atajos de teclado globales** (funcionan aunque la ventana esté cerrada, con un aviso en pantalla):
+
+  | Atajo | Acción |
+  |---|---|
+  | ⌃⌥⌘ E | Encender / apagar |
+  | ⌃⌥⌘ B | Bypass (comparar con el original) |
+  | ⌃⌥⌘ → / ← | Siguiente / anterior preset |
+  | ⌃⌥⌘ A | Automático según la música |
+  | ⌃⌥⌘ ↑ / ↓ | Subir / bajar volumen (pasos de 5 %, hasta 200 %) |
+  | ⌃⌥⌘ M | Silenciar |
+  | ⌃⌥⌘ O | Mostrar la ventana |
+
+- **Abrir al iniciar sesión**, opcionalmente sólo en la barra de menús.
+- **Aviso de versiones nuevas**: revisa GitHub una vez al día (sólo el número de versión) y, si hay una nueva, muestra un botón **Versión X** en la barra superior con las novedades. **Instalar y reiniciar** la descarga, reemplaza la app y la vuelve a abrir con tus ajustes. También en *Ecualizador › Buscar actualizaciones…*.
+- **Secciones colapsables**: oculta los controles que no usas (botón ⌄ de cada sección, o ⋯ › Colapsar todas). Colapsar no apaga nada: la sección muestra «En uso · …» con su ajuste actual y un borde de color mientras sigue activa.
 
 <p align="center">
   <img src="docs/captura-controles.png" alt="Los cuatro controles: Ecualizador por género con modo automático, Efectos de sonido, Audio espacial y Mejoras de audio" width="80%">
@@ -66,10 +83,29 @@ Ecualizador gráfico de 10 bandas para todo el sistema en macOS. Intercepta el a
 
 1. Descárgalo aquí: **[Ecualizador.dmg](https://github.com/GerardoHMX/ecualizador-mac/releases/latest/download/Ecualizador.dmg)** (siempre la versión más reciente).
 2. Ábrelo y arrastra **Ecualizador** a **Aplicaciones**.
-3. La primera vez la Mac no te dejará abrirlo, porque la app no está certificada por Apple: pulsa **Listo**, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir de todos modos**.
+3. La primera vez macOS mostrará el aviso «No se ha abierto Ecualizador.app»: pulsa **Aceptar** (no «Trasladar a la Papelera»), ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir de todos modos**.
+
+   > **¿Por qué aparece?** macOS lo muestra con cualquier app que no esté registrada en el programa de pago de desarrolladores de Apple. Ecualizador es gratuita y por ahora no lo está, así que Apple no la ha revisado. Eso no significa que tenga algo malo: el código completo está en este repositorio, no instala controladores ni servicios y todo el audio se procesa en tu Mac. Sólo pide permiso para grabar el audio del sistema.
 4. Cuando pida permiso para grabar el audio del sistema, pulsa **Permitir**.
 
 Necesitas macOS 14.2 o posterior (Mac con chip Apple o Intel). Si te quedas sin sonido, sal de la app desde el ícono de la barra de menús.
+
+## Desinstalar
+
+Desde la app, en cualquiera de estos lugares:
+
+- Menú **Ecualizador › Desinstalar Ecualizador…** (junto a «Acerca de»).
+- Botón **⋯** (Más opciones) en la esquina superior derecha de la ventana.
+- Ícono de la **barra de menús › Desinstalar Ecualizador…**
+
+Al confirmar, la app detiene la captura (el audio vuelve a la normalidad), se mueve a la Papelera, borra tus ajustes y presets y retira el permiso de grabación de audio. Ecualizador no instala controladores ni servicios, así que no queda nada más en tu Mac.
+
+**A mano:** sal de la app, arrastra *Ecualizador* de *Aplicaciones* a la Papelera y, si quieres borrar también los ajustes y el permiso, ejecuta en Terminal:
+
+```sh
+defaults delete app.ecualizador.mac
+tccutil reset AudioCapture app.ecualizador.mac
+```
 
 ## Requisitos
 
@@ -93,10 +129,21 @@ La primera vez macOS pide permiso de **grabación de audio del sistema**. Si lo 
 4. Ajusta el **volumen general** en la barra superior; **Restablecer** devuelve todo a los valores de fábrica.
 5. Elige un objetivo (por ejemplo −14 LUFS) con **Igualar sonoridad** activado.
 6. Para ecualizar sólo algunas apps, apaga **Todo el sistema** y activa las que quieras.
+7. En **Automatización**, activa **Ajustes por salida** para que audífonos y bocinas tengan cada uno su sonido, y usa los atajos ⌃⌥⌘ sin abrir la ventana.
 
 **Música del iPhone:** activa *Receptor AirPlay* en la Mac (*Ajustes › General › AirDrop y Handoff*) y envía el audio del iPhone a la Mac; el ecualizador lo procesa como cualquier otra app.
 
 Si te quedas sin sonido, pulsa **Encendido** para apagar la captura o sal desde la barra de menús: al cerrar la app el audio vuelve a la normalidad.
+
+## Publicar una versión
+
+La app busca actualizaciones en el último release de GitHub (no cuenta los *pre-releases*). Para que la detecte y la instale:
+
+1. Sube `CFBundleShortVersionString` en `Resources/Info.plist` (por ejemplo `1.3.0`).
+2. Genera el instalador con `./scripts/package.sh`.
+3. Crea el release con la etiqueta **`v` + la misma versión** (`v1.3.0`) y adjunta **`Ecualizador.dmg`**. Las notas del release se muestran en la app como «Novedades».
+
+Si la etiqueta y la versión del `Info.plist` no coinciden, la app rechaza el instalador y ofrece descargarlo desde el navegador.
 
 ## Estructura del código
 
@@ -106,7 +153,8 @@ Si te quedas sin sonido, pulsa **Encendido** para apagar la captura o sal desde 
 | `Sources/Ecualizador/Audio/` | Process tap, dispositivo agregado, catálogo de apps y salidas, controlador del motor y detector automático del tipo de música. |
 | `Sources/Ecualizador/DSP/` | Diseño de biquads y analizador (FFT, LUFS, auto-ganancia). |
 | `Sources/Ecualizador/Model/` | Bandas, presets por género, efectos, objetivos de nivel, A/B y persistencia. |
-| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, los cuatro controles de sonido, panel de banda, tono y medidores. |
+| `Sources/Ecualizador/UI/` | Interfaz SwiftUI: gráfica, faders, los cuatro controles de sonido, panel de banda, tono, medidores, automatización y secciones colapsables. |
+| `Sources/Ecualizador/Automation/` | Atajos de teclado globales, aviso flotante (HUD) e inicio de sesión. |
 | `scripts/build_app.sh` | Compila y empaqueta `build/Ecualizador.app`. |
 | `scripts/package.sh` | Genera `build/Ecualizador.dmg` universal (Apple Silicon + Intel) para distribuir. |
 | `docs/` | Sitio web (GitHub Pages: `index.html`, `styles.css`, `main.js`), imagen del proyecto y capturas de pantalla. |

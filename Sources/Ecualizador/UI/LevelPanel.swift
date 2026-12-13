@@ -4,8 +4,29 @@ struct LevelPanel: View {
     @Environment(EQModel.self) private var model
     @Environment(MeterModel.self) private var m
     @Environment(AudioController.self) private var controller
+    @AppStorage(SectionKey.nivel.storageKey) private var collapsed = false
 
     var body: some View {
+        let active = model.autoGain || model.limiter
+        VStack(alignment: .leading, spacing: 14) {
+            CollapsibleHeader(title: "Nivel y sonoridad", collapsed: $collapsed, active: active, summary: summary, tint: Theme.accent)
+            if !collapsed { content }
+        }
+        .panel(highlight: collapsed && active ? Theme.accent : nil)
+    }
+
+    private var summary: String {
+        var parts = ["Objetivo \(model.target.label)"]
+        if model.autoGain { parts.append("igualando") }
+        if model.limiter { parts.append("limitador") }
+        if !model.autoGain && !model.limiter { parts.append("sin igualar ni limitar") }
+        let st = m.shortTerm
+        if st > -99 { parts.append(formatLevel(st) + " LUFS") }
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private var content: some View {
         @Bindable var model = model
         let t = model.target
         let big: Double = t.metric == .lufs ? m.shortTerm : (t.metric == .rms ? m.rms : m.truePeak)
@@ -13,8 +34,6 @@ struct LevelPanel: View {
         let onTarget = abs(delta) < 1 && big > -99
 
         VStack(alignment: .leading, spacing: 14) {
-            SectionLabel("Nivel y sonoridad")
-
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.metric == .lufs ? "Sonoridad a corto plazo (3 s)" : (t.metric == .rms ? "Nivel RMS" : "Pico verdadero (true peak)"))
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
@@ -116,7 +135,6 @@ struct LevelPanel: View {
                 .buttonStyle(ChipStyle())
                 .help("Reiniciar medición integrada")
         }
-        .panel()
     }
 
     private func readout(_ label: String, _ v: Double, _ unit: String, signed: Bool = false) -> some View {

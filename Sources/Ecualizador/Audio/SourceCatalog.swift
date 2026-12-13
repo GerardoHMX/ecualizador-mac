@@ -19,6 +19,10 @@ struct AudioApp: Identifiable, Equatable {
 struct OutputDevice: Identifiable, Equatable {
     let uid: String
     let name: String
+    /// macOS puede cambiar su volumen (falso en la mayoría de pantallas HDMI / DisplayPort).
+    var hasHardwareVolume = true
+    /// «HDMI», «DisplayPort»… para explicar por qué no tiene volumen.
+    var connection: String?
     var id: String { uid }
 }
 
@@ -113,6 +117,12 @@ final class SourceCatalog {
 
     // MARK: - Dispositivos
 
+    /// Salida efectiva (la elegida o la predeterminada del sistema).
+    func output(for uid: String) -> OutputDevice? {
+        let u = uid.isEmpty ? defaultOutputUID : uid
+        return outputs.first { $0.uid == u }
+    }
+
     func refreshDevices() {
         let devices = CA.array(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDevices, of: AudioObjectID.self)
         let list: [OutputDevice] = devices.compactMap { d in
@@ -120,7 +130,8 @@ final class SourceCatalog {
                   let uid = CA.string(d, kAudioDevicePropertyDeviceUID),
                   let name = CA.string(d, kAudioObjectPropertyName),
                   !name.hasPrefix("Ecualizador") else { return nil }
-            return OutputDevice(uid: uid, name: name)
+            return OutputDevice(uid: uid, name: name, hasHardwareVolume: CA.hasSettableVolume(d),
+                                connection: CA.connectionName(d))
         }
         let def = CA.string(CA.defaultOutputDevice, kAudioDevicePropertyDeviceUID) ?? ""
         let changed = list != outputs || def != defaultOutputUID

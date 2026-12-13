@@ -138,6 +138,8 @@ struct eq_kernel {
     eq_ring pre, post;
 
     float volCur;
+    float balLCur, balRCur;          // ganancias de balance suavizadas
+    float boostLim;                  // limitador de seguridad del volumen > 100 %
 
     // Mejoras
     double enZ[4][2][2];
@@ -174,6 +176,9 @@ eq_kernel *eq_kernel_create(void) {
     k->local.eqEnabled = 1;
     k->shared = k->local;
     k->volCur = 1.0f;
+    k->balLCur = 1.0f;
+    k->balRCur = 1.0f;
+    k->boostLim = 1.0f;
     k->compEnv = -120.0f;
     atomic_store(&k->agBits, f2u(1.0f));
     atomic_store(&k->limBits, f2u(1.0f));
@@ -460,16 +465,37 @@ void eq_kernel_process(eq_kernel *k, const AudioBufferList *input, AudioBufferLi
 
     ring_write(&k->post, k->outL, k->outR, frames);
 
-    // Volumen general: después del analizador, para que la medición y la auto-ganancia no lo compensen.
+    // Volumen general y balance: después del analizador, para que la medición y la auto-ganancia no lo compensen.
+    // Hasta 4× (+12 dB). Con refuerzo (> 100 %), un limitador de seguridad evita la saturación.
     {
-        float vt = p->volume < 0 ? 0 : (p->volume > 1 ? 1 : p->volume);
-        float v = k->volCur;
+        float vt = p->volume < 0 ? 0 : (p->volume > 4 ? 4 : p->volume);
+        float b = p->balance < -1 ? -1 : (p->balance > 1 ? 1 : p->balance);
+        float blt = b > 0 ? 1.0f - b : 1.0f;
+        float brt = b < 0 ? 1.0f + b : 1.0f;
+        const float ceil = p->limiter && p->ceiling > 0.0f ? p->ceiling : 0.98f;
+        float v = k->volCur, bl = k->balLCur, br = k->balRCur, lim = k->boostLim;
         for (uint32_t i = 0; i < frames; i++) {
             v += (vt - v) * 0.002f;  // ~10 ms, sin chasquidos
-            k->outL[i] *= v;
-            k->outR[i] *= v;
+            bl += (blt - bl) * 0.002f;
+            br += (brt - br) * 0.002f;
+            float l = k->outL[i] * v * bl;
+            float r = k->outR[i] * v * br;
+            if (v > 1.0f) {
+                // Sólo con refuerzo: hasta 100 % el volumen no puede saturar más que la señal original.
+                float pk = fabsf(l) > fabsf(r) ? fabsf(l) : fabsf(r);
+                float gt = pk > ceil ? ceil / pk : 1.0f;
+                if (gt < lim) lim = gt;                    // ataque instantáneo
+                else lim += (gt - lim) * 0.0003f;          // liberación ~70 ms
+            } else {
+                lim = 1.0f;
+            }
+            k->outL[i] = l * lim;
+            k->outR[i] = r * lim;
         }
         k->volCur = fabsf(v - vt) < 1e-6f ? vt : v;
+        k->balLCur = fabsf(bl - blt) < 1e-6f ? blt : bl;
+        k->balRCur = fabsf(br - brt) < 1e-6f ? brt : br;
+        k->boostLim = isfinite(lim) ? lim : 1.0f;
     }
 
     // --- Salida: limpiar todo y escribir canales 1-2 ---

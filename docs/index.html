@@ -36,6 +36,7 @@
       <a href="#opciones">Opciones</a>
       <a href="#como-usar">Cómo usar</a>
       <a href="#instalar">Instalar</a>
+      <a href="#desinstalar">Desinstalar</a>
     </nav>
     <div class="nav-actions">
       <button class="btn btn-ghost btn-sm" data-share type="button" aria-label="Compartir esta página">
@@ -258,6 +259,9 @@
           <li class="step"><span class="step-n">4</span><div><h3>Pule los detalles</h3><p>En <b>Mejoras de audio</b> sube graves, claridad o voces. Activa el <b>Modo nocturno</b> para escuchar bajito.</p></div></li>
           <li class="step"><span class="step-n">5</span><div><h3>Compara</h3><p>Pulsa <b>Bypass</b> para oír el sonido original y <b>A/B</b> para alternar entre dos ajustes.</p></div></li>
           <li class="step"><span class="step-n">6</span><div><h3>Elige qué ecualizar</h3><p>Apaga <b>Todo el sistema</b> para elegir sólo algunas apps. <b>Restablecer</b> vuelve todo a como estaba.</p></div></li>
+          <li class="step"><span class="step-n">7</span><div><h3>Automatízalo</h3><p>Con <b>Ajustes por salida</b>, tus audífonos y tus bocinas recuerdan cada uno su sonido. Usa <b>⌃⌥⌘ B</b> para comparar o <b>⌃⌥⌘ →</b> para cambiar de preset sin abrir la ventana.</p></div></li>
+          <li class="step"><span class="step-n">8</span><div><h3>Ve sólo lo que usas</h3><p>Colapsa las secciones con <b>⌄</b>. Siguen funcionando y te muestran <b>En uso</b> con su ajuste actual.</p></div></li>
+          <li class="step"><span class="step-n">9</span><div><h3>Más volumen</h3><p>Sube el volumen hasta <b>200 %</b> y ajusta el <b>balance</b> izquierda/derecha. En pantallas HDMI o DisplayPort, donde las teclas de volumen no funcionan, usa <b>⌃⌥⌘ ↑ / ↓</b>.</p></div></li>
         </ol>
       </div>
     </section>
@@ -278,7 +282,7 @@
         <div class="install-card reveal">
           <span class="install-n">2</span>
           <h3>Ábrela la primera vez</h3>
-          <p>La app no está certificada por Apple, así que la Mac la bloqueará: pulsa <b>Listo</b>, ve a <i>Ajustes del Sistema › Privacidad y seguridad</i> y pulsa <b>Abrir de todos modos</b>.</p>
+          <p>macOS mostrará un aviso (abajo te explicamos por qué): pulsa <b>Aceptar</b>, ve a <i>Ajustes del Sistema › Privacidad y seguridad</i> y pulsa <b>Abrir de todos modos</b>. Sólo pasa la primera vez.</p>
         </div>
         <div class="install-card reveal">
           <span class="install-n">3</span>
@@ -286,7 +290,44 @@
           <p>Cuando pida grabar el audio del sistema, pulsa <b>Permitir</b>. Es lo que le deja ecualizar el sonido de las demás apps.</p>
         </div>
       </div>
+      <div class="gatekeeper reveal">
+        <img src="aviso-macos.png" alt="Aviso de macOS: «No se ha abierto Ecualizador.app. Apple no ha podido verificar que Ecualizador.app no contenga software malicioso…»" width="310" height="270" loading="lazy">
+        <div class="gatekeeper-copy">
+          <p class="eyebrow">¿Por qué aparece este aviso?</p>
+          <h3>Es normal, y no significa que la app tenga algo malo.</h3>
+          <p>macOS lo muestra con cualquier app que no esté registrada en el programa de pago de desarrolladores de Apple. Ecualizador es gratuita y por ahora no lo está, así que Apple simplemente no la ha revisado.</p>
+          <ul>
+            <li>El <a href="https://github.com/GerardoHMX/ecualizador-mac">código completo está en GitHub</a>: cualquiera puede ver qué hace.</li>
+            <li>No instala controladores, servicios ni nada fuera de la app, y todo el audio se procesa en tu Mac.</li>
+            <li>Sólo pide un permiso: grabar el audio del sistema, que es lo que le permite ecualizarlo.</li>
+          </ul>
+          <p>Elige <b>Aceptar</b> (no «Trasladar a la Papelera») y ábrela desde <i>Privacidad y seguridad</i> con <b>Abrir de todos modos</b>.</p>
+        </div>
+      </div>
+
       <p class="note reveal">Requiere macOS 14.2 o posterior. ¿Te quedaste sin sonido? Pulsa <b>Encendido</b> para apagar la captura o sal desde el ícono de la barra de menús.</p>
+
+      <div class="section-head reveal" id="desinstalar" style="margin-top: 120px">
+        <p class="eyebrow">Desinstalar</p>
+        <h2>Un clic, sin rastros.</h2>
+      </div>
+      <div class="install-grid">
+        <div class="install-card reveal">
+          <span class="install-n">1</span>
+          <h3>Abre la opción</h3>
+          <p>En la app: menú <b>Ecualizador › Desinstalar Ecualizador…</b>, el botón <b>⋯</b> arriba a la derecha o el ícono de la <b>barra de menús</b>.</p>
+        </div>
+        <div class="install-card reveal">
+          <span class="install-n">2</span>
+          <h3>Confirma</h3>
+          <p>La app se va a la Papelera y se borran tus ajustes y el permiso de audio. El sonido vuelve a la normalidad al instante.</p>
+        </div>
+        <div class="install-card reveal">
+          <span class="install-n">3</span>
+          <h3>Nada más</h3>
+          <p>No instala controladores ni servicios. Si prefieres hacerlo a mano, sal de la app y arrástrala de <b>Aplicaciones</b> a la Papelera.</p>
+        </div>
+      </div>
     </section>
 
     <!-- Compartir y descargar -->

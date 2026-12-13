@@ -36,16 +36,108 @@ enum Theme {
 
 struct PanelModifier: ViewModifier {
     var padding: CGFloat = 16
+    /// Borde de color: marca una sección colapsada que sigue en uso.
+    var highlight: Color?
     func body(content: Content) -> some View {
         content
             .padding(padding)
             .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(highlight.map { $0.opacity(0.55) } ?? Theme.border))
     }
 }
 
 extension View {
-    func panel(padding: CGFloat = 16) -> some View { modifier(PanelModifier(padding: padding)) }
+    func panel(padding: CGFloat = 16, highlight: Color? = nil) -> some View {
+        modifier(PanelModifier(padding: padding, highlight: highlight))
+    }
+}
+
+// MARK: - Secciones colapsables
+
+/// Secciones que se pueden colapsar. Colapsar sólo oculta los controles: la función sigue funcionando.
+enum SectionKey: String, CaseIterable {
+    case fuentes, automatizacion, nivel, ecualizador, efectos, espacial, mejoras, bandas, banda, tono
+    var storageKey: String { "seccion.\(rawValue).colapsada" }
+
+    static func setAll(collapsed: Bool) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            for k in allCases { UserDefaults.standard.set(collapsed, forKey: k.storageKey) }
+        }
+    }
+}
+
+/// Chevron para colapsar/expandir.
+struct CollapseButton: View {
+    @Binding var collapsed: Bool
+
+    var body: some View {
+        Button { withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() } } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .bold))
+                .rotationEffect(.degrees(collapsed ? -90 : 0))
+                .frame(width: 24, height: 24)
+                .foregroundStyle(Theme.muted)
+                .background(Theme.chip, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.chipBorder))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(collapsed ? "Mostrar los controles" : "Ocultar los controles (la función sigue funcionando)")
+        .accessibilityLabel(collapsed ? "Expandir sección" : "Colapsar sección")
+    }
+}
+
+/// Indicador de estado: punto + texto. Con `active` se pinta del color de la sección.
+struct StatusPill: View {
+    let active: Bool
+    let text: String
+    var tint: Color = Theme.green
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(active ? tint : Theme.dim.opacity(0.6)).frame(width: 6, height: 6)
+            Text(text).font(.system(size: 11, weight: .medium)).lineLimit(1).truncationMode(.tail)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 20)
+        .foregroundStyle(active ? tint : Theme.dim)
+        .background(active ? tint.opacity(0.14) : Theme.chip, in: Capsule())
+        .help(text)
+    }
+}
+
+/// Encabezado de panel colapsable: título, controles propios y chevron.
+/// Colapsado, muestra debajo si la función está en uso y un resumen de su ajuste.
+struct CollapsibleHeader<Trailing: View>: View {
+    let title: String
+    @Binding var collapsed: Bool
+    var active: Bool
+    var summary: String
+    var tint: Color = Theme.green
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                SectionLabel(title)
+                    .layoutPriority(-1)
+                Spacer(minLength: 8)
+                trailing
+                CollapseButton(collapsed: $collapsed)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() } }
+            if collapsed {
+                StatusPill(active: active, text: summary, tint: tint)
+            }
+        }
+    }
+}
+
+extension CollapsibleHeader where Trailing == EmptyView {
+    init(title: String, collapsed: Binding<Bool>, active: Bool, summary: String, tint: Color = Theme.green) {
+        self.init(title: title, collapsed: collapsed, active: active, summary: summary, tint: tint) { EmptyView() }
+    }
 }
 
 struct SectionLabel: View {

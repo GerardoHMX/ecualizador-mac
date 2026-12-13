@@ -61,10 +61,10 @@ final class AudioController {
 
     func resetIntegrated() { analyzer.resetIntegrated() }
 
-    func shutdown() {
+    func shutdown(save: Bool = true) {
         engine.stop()
         current = nil
-        model.saveNow()
+        if save { model.saveNow() }
     }
 
     // MARK: - Parámetros
@@ -102,8 +102,9 @@ final class AudioController {
     }
 
     private func reconfigure() {
+        syncOutputProfile()
         let (want, reason) = desiredConfig()
-        guard want != current || (want != nil && state != .running) else { return }
+        guard want != current || state == .stopped || (want != nil && state != .running) else { return }
         guard let want else {
             engine.stop()
             current = nil
@@ -126,6 +127,15 @@ final class AudioController {
         }
         pushParams()
         pushAnalyzerConfig()
+    }
+
+    /// Con «Ajustes por salida», al cambiar de bocinas a audífonos (o al revés) se carga el sonido de esa salida.
+    private func syncOutputProfile() {
+        let uid = model.outputUID.isEmpty ? catalog.defaultOutputUID : model.outputUID
+        guard let name = catalog.outputs.first(where: { $0.uid == uid })?.name else { return }
+        if model.outputDeviceChanged(uid: uid, name: name) {
+            HUD.show("Sonido de \(name)", icon: "hifispeaker.and.homepod")
+        }
     }
 
     func retry() {

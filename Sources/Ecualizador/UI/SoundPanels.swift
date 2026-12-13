@@ -6,9 +6,10 @@ struct SoundControls: View {
 
     var body: some View {
         if width >= 760 {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow { EqualizerCard(); SoundEffectsCard() }
-                GridRow { SpatialCard(); EnhancementsCard() }
+            // Dos columnas independientes: al colapsar una tarjeta, la de abajo sube.
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 12) { EqualizerCard(); SpatialCard() }
+                VStack(spacing: 12) { SoundEffectsCard(); EnhancementsCard() }
             }
         } else {
             VStack(spacing: 12) {
@@ -23,14 +24,28 @@ struct SoundControls: View {
 
 // MARK: - Piezas comunes
 
+/// Tarjeta de un bloque de sonido. Colapsada sólo oculta los controles: el interruptor sigue
+/// visible y un indicador dice si está en uso y con qué ajuste.
 private struct SoundCard<Content: View>: View {
+    let section: SectionKey
     let icon: String
     let title: String
     let subtitle: String
+    /// Ajuste actual en pocas palabras (se ve con la tarjeta colapsada).
+    let summary: String
     @Binding var isOn: Bool
     var tint: Color = Theme.accent
     let toggleHelp: String
     @ViewBuilder var content: Content
+    @AppStorage private var collapsed: Bool
+
+    init(section: SectionKey, icon: String, title: String, subtitle: String, summary: String, isOn: Binding<Bool>,
+         tint: Color = Theme.accent, toggleHelp: String, @ViewBuilder content: () -> Content) {
+        self.section = section; self.icon = icon; self.title = title; self.subtitle = subtitle
+        self.summary = summary; _isOn = isOn; self.tint = tint; self.toggleHelp = toggleHelp
+        self.content = content()
+        _collapsed = AppStorage(wrappedValue: false, section.storageKey)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -40,20 +55,30 @@ private struct SoundCard<Content: View>: View {
                     .frame(width: 32, height: 32)
                     .background(isOn ? tint.opacity(0.18) : Theme.chip, in: RoundedRectangle(cornerRadius: 8))
                     .foregroundStyle(isOn ? tint : Theme.dim)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.dim)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if collapsed {
+                        StatusPill(active: isOn, text: isOn ? "En uso · \(summary)" : "Apagado", tint: tint)
+                    } else {
+                        Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.dim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .layoutPriority(-1)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() } }
                 Spacer(minLength: 8)
                 SwitchToggle(isOn: $isOn, tint: tint).help(toggleHelp)
+                CollapseButton(collapsed: $collapsed)
             }
-            content
-                .opacity(isOn ? 1 : 0.55)
+            if !collapsed {
+                content
+                    .opacity(isOn ? 1 : 0.55)
+                    .transition(.opacity)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .panel()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .panel(highlight: collapsed && isOn ? tint : nil)
     }
 }
 
@@ -90,7 +115,8 @@ private struct EqualizerCard: View {
     var body: some View {
         @Bindable var model = model
         let current = Presets.all.first { $0.id == model.settings.presetID }
-        SoundCard(icon: "slider.vertical.3", title: "Ecualizador", subtitle: "Curva según el género musical",
+        SoundCard(section: .ecualizador, icon: "slider.vertical.3", title: "Ecualizador", subtitle: "Curva según el género musical",
+                  summary: model.autoGenre ? "Automático · \(model.presetName)" : model.presetName,
                   isOn: $model.eqEnabled, toggleHelp: "Encender/apagar el ecualizador (bandas y tono)") {
             VStack(alignment: .leading, spacing: 10) {
                 AutoGenreRow()
@@ -168,7 +194,8 @@ private struct SoundEffectsCard: View {
     var body: some View {
         @Bindable var model = model
         let fx = model.effects
-        SoundCard(icon: "hifispeaker.2", title: "Efectos de sonido", subtitle: "Surround: entorno acústico simulado",
+        SoundCard(section: .efectos, icon: "hifispeaker.2", title: "Efectos de sonido", subtitle: "Surround: entorno acústico simulado",
+                  summary: "\(fx.environment.label) · \(percent(fx.intensity))",
                   isOn: $model.effects.enabled, tint: Theme.blue, toggleHelp: "Encender/apagar el entorno acústico") {
             VStack(alignment: .leading, spacing: 10) {
                 FlowLayout(spacing: 4) {
@@ -202,7 +229,8 @@ private struct SpatialCard: View {
     var body: some View {
         @Bindable var model = model
         let sp = model.spatial
-        SoundCard(icon: "headphones", title: "Audio espacial", subtitle: "Sonido 3D: dirección, altura y profundidad",
+        SoundCard(section: .espacial, icon: "headphones", title: "Audio espacial", subtitle: "Sonido 3D: dirección, altura y profundidad",
+                  summary: SpatialPreset.allCases.first(where: model.matchesSpatialPreset)?.label ?? "Personalizado",
                   isOn: $model.spatial.enabled, tint: Theme.green, toggleHelp: "Encender/apagar el audio espacial") {
             VStack(alignment: .leading, spacing: 10) {
                 FlowLayout(spacing: 4) {
@@ -281,7 +309,8 @@ private struct EnhancementsCard: View {
     var body: some View {
         @Bindable var model = model
         let en = model.enhance
-        SoundCard(icon: "wand.and.stars", title: "Mejoras de audio", subtitle: "Refuerzos adicionales del sonido",
+        SoundCard(section: .mejoras, icon: "wand.and.stars", title: "Mejoras de audio", subtitle: "Refuerzos adicionales del sonido",
+                  summary: summary(en),
                   isOn: $model.enhance.enabled, tint: Color(hex: 0xD77BFF), toggleHelp: "Encender/apagar las mejoras") {
             VStack(alignment: .leading, spacing: 8) {
                 row("Refuerzo de graves", $model.enhance.bass, en.bass, "Más cuerpo y pegada en los graves")
@@ -290,6 +319,12 @@ private struct EnhancementsCard: View {
                 row("Modo nocturno", $model.enhance.night, en.night, "Comprime el rango dinámico: sube lo suave y controla lo fuerte")
             }
         }
+    }
+
+    private func summary(_ en: EnhancementSettings) -> String {
+        let on = [("Graves", en.bass), ("Claridad", en.clarity), ("Voces", en.dialog), ("Nocturno", en.night)]
+            .filter { $0.1 >= 0.01 }.map(\.0)
+        return on.isEmpty ? "Sin refuerzos" : on.joined(separator: ", ")
     }
 
     private func row(_ label: String, _ v: Binding<Double>, _ value: Double, _ help: String) -> some View {

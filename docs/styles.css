@@ -263,6 +263,15 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .install-card p { color: var(--muted); font-size: 15.5px; flex: 1; }
 .install-card .btn { align-self: flex-start; margin-top: 8px; }
 .install-n { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font: 700 16px/1 var(--mono); color: var(--amber); background: rgba(255, 181, 71, .12); border: 1px solid rgba(255, 181, 71, .4); }
+.gatekeeper { display: flex; gap: 32px; align-items: center; margin-top: 16px; padding: 28px; border-radius: 20px; border: 1px solid var(--border); background: var(--panel); }
+.gatekeeper img { flex: none; width: 240px; height: auto; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+.gatekeeper-copy { display: flex; flex-direction: column; gap: 10px; }
+.gatekeeper-copy .eyebrow { margin: 0; }
+.gatekeeper-copy h3 { font-size: 22px; }
+.gatekeeper-copy p, .gatekeeper-copy li { color: var(--muted); font-size: 15.5px; }
+.gatekeeper-copy ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.gatekeeper-copy a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) { .gatekeeper { flex-direction: column; align-items: flex-start; } .gatekeeper img { width: 200px; } }
 .note { margin-top: 26px; text-align: center; color: var(--dim); font-size: 15px; }
 @media (max-width: 900px) { .install-grid { grid-template-columns: 1fr; } }
 

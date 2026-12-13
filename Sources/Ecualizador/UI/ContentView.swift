@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(EQModel.self) private var model
+    @Environment(Updater.self) private var updater
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,6 +20,8 @@ struct ContentView: View {
         .foregroundStyle(Theme.text)
         .preferredColorScheme(.dark)
         .frame(minWidth: 760, minHeight: 600)
+        .onAppear { AppState.shared.openMain = { [openWindow] in openWindow(id: "main") } }
+        .sheet(isPresented: Binding(get: { updater.showSheet }, set: { updater.showSheet = $0 })) { UpdateSheet() }
     }
 
     /// Distribución según el ancho disponible: 3 columnas, 2 columnas o una sola.
@@ -25,7 +29,11 @@ struct ContentView: View {
     private func layout(width w: CGFloat) -> some View {
         if w >= 1310 {
             HStack(alignment: .top, spacing: 16) {
-                SourcesPanel().frame(width: 270)
+                VStack(spacing: 16) {
+                    SourcesPanel()
+                    AutomationPanel()
+                }
+                .frame(width: 270)
                 MainColumn(width: w - 270 - 300 - 32)
                 LevelPanel().frame(width: 300)
             }
@@ -34,6 +42,7 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     SourcesPanel()
                     LevelPanel()
+                    AutomationPanel()
                 }
                 .frame(width: 290)
                 MainColumn(width: w - 290 - 16)
@@ -42,7 +51,10 @@ struct ContentView: View {
             VStack(spacing: 16) {
                 MainColumn(width: w)
                 HStack(alignment: .top, spacing: 16) {
-                    SourcesPanel()
+                    VStack(spacing: 16) {
+                        SourcesPanel()
+                        AutomationPanel()
+                    }
                     LevelPanel()
                 }
             }
@@ -81,9 +93,9 @@ private struct HeaderBar: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) { title; Spacer(minLength: 8); VolumeControl(); ab; reset; bypass; power }
+            HStack(spacing: 14) { title; Spacer(minLength: 8); UpdateChip(); VolumeControl(); ab; reset; bypass; power; more }
             VStack(spacing: 8) {
-                HStack(spacing: 14) { title; Spacer(minLength: 8); bypass; power }
+                HStack(spacing: 14) { title; Spacer(minLength: 8); UpdateChip(); bypass; power; more }
                 HStack(spacing: 14) { VolumeControl(); Spacer(minLength: 8); ab; reset }
             }
         }
@@ -143,15 +155,32 @@ private struct HeaderBar: View {
         .help("Encender/apagar la captura de audio")
     }
 
+    private var more: some View {
+        Menu {
+            Button("Colapsar todas las secciones", systemImage: "rectangle.compress.vertical") { SectionKey.setAll(collapsed: true) }
+            Button("Expandir todas las secciones", systemImage: "rectangle.expand.vertical") { SectionKey.setAll(collapsed: false) }
+            Divider()
+            Button("Buscar actualizaciones…", systemImage: "arrow.down.circle") { AppState.shared.updater.checkFromMenu() }
+            Button("Desinstalar Ecualizador…", systemImage: "trash") { Uninstaller.confirmAndUninstall() }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.system(size: 15))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Más opciones")
+    }
+
     private var subtitle: String {
         let what = model.systemWide ? "todo el sistema" : "\(model.selectedApps.count) apps"
         return controller.isRunning ? "Interceptando \(what) → \(controller.outputName)" : "Sin interceptar"
     }
 }
 
-/// Volumen general de la fuente interceptada, con silencio.
+/// Volumen general de la fuente interceptada (hasta 200 %), con silencio y acceso al balance.
 private struct VolumeControl: View {
     @Environment(EQModel.self) private var model
+    @State private var showDetails = false
 
     var body: some View {
         let v = model.volume
@@ -166,15 +195,125 @@ private struct VolumeControl: View {
             }
             .buttonStyle(.plain)
             .help(model.muted ? "Quitar silencio" : "Silenciar")
-            Slider(value: Binding(get: { model.volume }, set: { model.volume = $0; if model.muted { model.muted = false } }), in: 0...1)
-                .controlSize(.small)
-                .tint(Theme.accent)
-                .frame(width: 120)
-                .help("Volumen general de la fuente")
-            Text(model.muted ? "Mudo" : "\(Int((v * 100).rounded())) %")
-                .font(Theme.mono).foregroundStyle(Color(hex: 0xC9D0DB))
-                .frame(width: 44, alignment: .trailing)
+            VolumeSlider()
+                .frame(width: 140)
+            Button { showDetails.toggle() } label: {
+                HStack(spacing: 4) {
+                    Text(model.volumeText)
+                        .font(Theme.mono)
+                        .foregroundStyle(model.isBoosted ? Theme.accent : Color(hex: 0xC9D0DB))
+                    if model.balance != 0 {
+                        Image(systemName: model.balance < 0 ? "l.circle.fill" : "r.circle.fill")
+                            .font(.system(size: 10)).foregroundStyle(Theme.blue)
+                    }
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.dim)
+                }
+                .frame(minWidth: 58, alignment: .trailing)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Volumen, refuerzo y balance izquierda/derecha")
+            .popover(isPresented: $showDetails, arrowEdge: .bottom) { VolumePopover() }
         }
+    }
+}
+
+/// Deslizador 0–200 % con marca en 100 % y un pequeño imán ahí, para no entrar al refuerzo sin querer.
+private struct VolumeSlider: View {
+    @Environment(EQModel.self) private var model
+
+    var body: some View {
+        Slider(value: Binding(get: { model.volume }, set: { new in
+            model.volume = abs(new - 1) < 0.03 ? 1 : new
+            if model.muted { model.muted = false }
+        }), in: 0...EQModel.maxVolume)
+            .controlSize(.small)
+            .tint(model.isBoosted ? Theme.red : Theme.accent)
+            .overlay(alignment: .center) {
+                Rectangle().fill(Theme.dim).frame(width: 1, height: 12).allowsHitTesting(false)
+            }
+            .help("Volumen general: a partir de 100 % es refuerzo (hasta +12 dB)")
+            .accessibilityValue(model.volumeText)
+    }
+}
+
+/// Detalle de volumen: refuerzo, balance y aviso para salidas sin control de volumen (HDMI, DisplayPort).
+private struct VolumePopover: View {
+    @Environment(EQModel.self) private var model
+    @Environment(SourceCatalog.self) private var catalog
+    @Environment(AudioController.self) private var controller
+
+    var body: some View {
+        @Bindable var model = model
+        let out = catalog.output(for: model.outputUID)
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Volumen y balance").font(.system(size: 15, weight: .semibold))
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    SectionLabel("Volumen")
+                    Spacer()
+                    Text(model.volumeText).font(Theme.mono).foregroundStyle(model.isBoosted ? Theme.accent : Theme.text)
+                }
+                VolumeSlider()
+                HStack {
+                    Text("0 %"); Spacer(); Text("100 %"); Spacer(); Text("200 %")
+                }
+                .font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.dim)
+                if model.isBoosted {
+                    Label("Refuerzo de +\(String(format: "%.1f", (model.volume - 1) * EQModel.boostDB)) dB. Un limitador evita que sature; con audífonos, súbelo con cuidado.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11)).foregroundStyle(Theme.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    SectionLabel("Balance")
+                    Spacer()
+                    Text(model.balanceText).font(Theme.mono)
+                    Button("Centrar") { model.balance = 0 }
+                        .buttonStyle(ChipStyle(compact: true))
+                        .disabled(model.balance == 0)
+                }
+                HStack(spacing: 8) {
+                    Text("I").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.dim)
+                    Slider(value: Binding(get: { model.balance }, set: { model.balance = abs($0) < 0.04 ? 0 : ($0 * 100).rounded() / 100 }),
+                           in: -1...1)
+                        .controlSize(.small)
+                        .tint(Theme.blue)
+                        .help("Más sonido a la izquierda o a la derecha")
+                    Text("D").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.dim)
+                }
+            }
+
+            if let out, !out.hasHardwareVolume {
+                note("tv", Theme.blue,
+                     "\(out.name)\(out.connection.map { " (\($0))" } ?? "") no deja cambiar el volumen desde macOS, así que las teclas de volumen no hacen nada con esta salida. Contrólalo aquí o con \(Hotkeys.modifiersSymbol)↑ / \(Hotkeys.modifiersSymbol)↓.")
+            }
+            if !controller.isRunning {
+                note("pause.circle", Theme.accent, "El volumen y el balance sólo actúan mientras el ecualizador está encendido y procesando.")
+            } else if !model.systemWide {
+                note("app.badge", Theme.dim, "Sólo afecta a las apps interceptadas. Activa «Todo el sistema» para controlar todo el sonido.")
+            }
+        }
+        .padding(18)
+        .frame(width: 340)
+        .background(Theme.panel)
+        .foregroundStyle(Theme.text)
+        .preferredColorScheme(.dark)
+    }
+
+    private func note(_ icon: String, _ tint: Color, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: icon).foregroundStyle(tint).font(.system(size: 12))
+            Text(text).font(.system(size: 11)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
     }
 }
 

@@ -57,6 +57,9 @@ typedef struct {
     float rvPredelay;              // muestras
     float rvEarly;                 // nivel de reflexiones tempranas
     float stWidth;                 // ancho estéreo M/S del sonido directo
+
+    // Salida
+    float balance;                 // −1 = sólo izquierda · 0 = centro · +1 = sólo derecha
 } eq_params;
 
 typedef struct eq_kernel eq_kernel;
