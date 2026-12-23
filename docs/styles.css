@@ -416,3 +416,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   .tilt { transform: none; }
   .parallax-layer { transform: none !important; }
 }
+
+/* Deja sitio al botón «Opinar» */
+@media (max-width: 760px) { .footer { padding-bottom: calc(92px + env(safe-area-inset-bottom)); } }
